@@ -73,7 +73,7 @@ node scripts/build.js
 
 ### 4. Deploy and Open
 
-- `dist/` (the page plus `asset/`) is served at https://dy.tsou.me/cal/ by the `cal` Worker in `wrangler.site.toml`. `.github/workflows/deploy.yml` runs `wrangler deploy --config wrangler.site.toml` after CI passes on `main`; it needs the `CLOUDFLARE_API_TOKEN` (Workers Scripts edit on the account, Workers Routes edit on the `tsou.me` zone) and `CLOUDFLARE_ACCOUNT_ID` secrets.
+- `dist/` (the page plus `asset/`) is served at https://dy.tsou.me/cal/ by the `cal` Worker in `wrangler.site.toml`. `.github/workflows/deploy.yml` runs `wrangler deploy --config wrangler.site.toml --assets <artifact>` after CI passes for a push to `main` (the artifact is downloaded outside the workspace and only supplies the static files); it needs the `CLOUDFLARE_API_TOKEN` (Workers Scripts edit on the account, Workers Routes edit on the `tsou.me` zone) and `CLOUDFLARE_ACCOUNT_ID` secrets.
 - The Worker takes the routes `dy.tsou.me/cal` and `dy.tsou.me/cal/*`. They are more specific than the `dytsou/site` front door's `dy.tsou.me/*`, so those requests reach it directly. `assets.base_path = "/cal"` serves the files from the root of `dist/` under that prefix.
 - The calendar-proxy Worker (`wrangler.toml`, see `wrangler.toml.example`) automatically adds calendar URLs from secrets to all requests
 
