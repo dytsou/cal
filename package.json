@@ -38,7 +38,7 @@
   },
   "homepage": "https://github.com/dytsou/cal#readme",
   "engines": {
-    "node": ">=12.0.0"
+    "node": ">=24.0.0"
   },
   "devDependencies": {
     "prettier": "^3.9.6",
