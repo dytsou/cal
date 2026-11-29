@@ -73,9 +73,9 @@ node scripts/build.js
 
 ### 4. Deploy and Open
 
-- Deploy `index.html` to your hosting service (GitHub Pages, etc.)
-- Open the deployed page in your browser
-- The Cloudflare Worker will automatically add calendar URLs from secrets to all requests
+- `dist/` (the page plus `asset/`) is served at https://dy.tsou.me/cal/ by the `cal` Worker in `wrangler.site.toml`. `.github/workflows/deploy.yml` runs `wrangler deploy --config wrangler.site.toml` after CI passes on `main`; it needs the `CLOUDFLARE_API_TOKEN` (Workers Scripts edit on the account, Workers Routes edit on the `tsou.me` zone) and `CLOUDFLARE_ACCOUNT_ID` secrets.
+- The Worker takes the routes `dy.tsou.me/cal` and `dy.tsou.me/cal/*`. They are more specific than the `dytsou/site` front door's `dy.tsou.me/*`, so those requests reach it directly. `assets.base_path = "/cal"` serves the files from the root of `dist/` under that prefix.
+- The calendar-proxy Worker (`wrangler.toml`, see `wrangler.toml.example`) automatically adds calendar URLs from secrets to all requests
 
 ## URL Parameters
 
@@ -203,7 +203,7 @@ The build script:
 1. Reads `WORKER_URL` from `.env` (optional, defaults to open-web-calendar)
 2. Replaces `{{WORKER_URL}}` placeholder in the template
 3. Updates `{{YEAR}}` placeholder with current year in LICENSE and HTML
-4. Generates `index.html` ready for deployment
+4. Generates `dist/index.html` and copies `asset/` to `dist/asset/`, ready for deployment
 
 **Note:** Calendar URLs are now managed via Cloudflare Worker secrets (`CALENDAR_URL`), not in `.env` or the HTML file. The worker automatically adds them to all calendar requests.
 

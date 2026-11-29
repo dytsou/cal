@@ -179,12 +179,16 @@ if (html.includes('{{YEAR}}')) {
   html = html.replace(/\{\{YEAR\}\}/g, currentYear);
 }
 
-// Write built HTML to dist/ (Cloudflare Pages deploy artifact)
+// Write built HTML to dist/ (deployed by wrangler.site.toml)
 const distDir = path.join(__dirname, '..', 'dist');
 fs.mkdirSync(distDir, { recursive: true });
 const outputPath = path.join(distDir, 'index.html');
 fs.writeFileSync(outputPath, html, 'utf-8');
 console.log(`✓ Wrote ${outputPath}`);
+
+// The page links asset/favicon.png relative to itself, so ship asset/ alongside it.
+fs.cpSync(path.join(__dirname, '..', 'asset'), path.join(distDir, 'asset'), { recursive: true });
+console.log('✓ Copied asset/ to dist/asset/');
 
 // Update LICENSE file with current year
 const licensePath = path.join(__dirname, '..', 'LICENSE');

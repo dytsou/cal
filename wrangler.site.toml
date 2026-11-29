@@ -1,0 +1,21 @@
+# The calendar page at https://dy.tsou.me/cal/. (wrangler.toml, ignored by git, is the
+# separate calendar-proxy Worker described in wrangler.toml.example.)
+name = "cal"
+compatibility_date = "2026-11-20"
+workers_dev = false
+
+# Files stay at the root of dist/ and are served under /cal.
+[assets]
+directory = "./dist"
+base_path = "/cal"
+html_handling = "auto-trailing-slash"
+
+# More specific than the dytsou/site front door's dy.tsou.me/*, so these requests come
+# straight to this Worker.
+[[routes]]
+pattern = "dy.tsou.me/cal"
+zone_name = "tsou.me"
+
+[[routes]]
+pattern = "dy.tsou.me/cal/*"
+zone_name = "tsou.me"
