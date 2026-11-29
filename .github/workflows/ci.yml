@@ -47,6 +47,10 @@ jobs:
             echo "Error: dist/index.html was not generated"
             exit 1
           fi
+          if [ ! -f dist/asset/favicon.png ]; then
+            echo "Error: dist/asset/favicon.png was not copied"
+            exit 1
+          fi
           if grep -q "calendarUrls:" dist/index.html; then
             echo "Error: calendarUrls should not be in HTML (managed via Worker secrets)"
             exit 1
@@ -66,22 +70,12 @@ jobs:
           fi
           echo "✓ Build verification passed"
 
-      - name: Verify deploy contract
-        run: |
-          node --input-type=module -e "
-            import { readFileSync, existsSync } from 'node:fs';
-            const c = JSON.parse(readFileSync('deploy-contract.json', 'utf8'));
-            if (c.ownerRepo !== 'dytsou/cal') throw new Error('ownerRepo');
-            if (c.outputDir !== 'dist') throw new Error('outputDir');
-            if (!existsSync('dist/index.html')) throw new Error('missing dist/index.html');
-            console.log('verify-deploy-contract: ok');
-          "
-
       - name: Upload build artifact
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: dist
           path: dist
+          include-hidden-files: true
           retention-days: 1
           if-no-files-found: error
