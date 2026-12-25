@@ -12,14 +12,15 @@
     "src/",
     "web/",
     "asset/",
-    "wrangler.site.toml",
+    "cloudflare.config.ts",
+    "wrangler.config.ts",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "node scripts/build.js",
-    "preview": "node scripts/build.js && echo Preview: http://localhost:8787/cal/ && wrangler dev --config wrangler.site.toml --port 8787",
-    "deploy": "pnpm run build && wrangler deploy --config wrangler.site.toml",
+    "preview": "node scripts/build.js && echo Preview: http://localhost:8787/cal/ && cf dev --port 8787",
+    "deploy": "pnpm run build && cf deploy",
     "test": "node --test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -44,6 +45,7 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
+    "cf": "^1.4.0",
     "prettier": "^3.10.3",
     "wrangler": "4.176.2"
   },

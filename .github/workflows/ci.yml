@@ -42,7 +42,7 @@ jobs:
           echo "✓ Build verification passed"
 
       - name: Check the Worker bundles
-        run: pnpm exec wrangler deploy --config wrangler.site.toml --dry-run --outdir "$RUNNER_TEMP/worker-bundle"
+        run: pnpm exec cf deploy --dry-run
 
       - name: Upload build artifact
         if: github.ref == 'refs/heads/main'

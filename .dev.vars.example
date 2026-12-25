@@ -1,8 +1,8 @@
 # Local preview only (`pnpm preview` reads .dev.vars). Copy to .dev.vars and fill in.
 # Production uses the same names as Worker secrets:
-#   pnpm exec wrangler secret put CALENDAR_URL
-#   pnpm exec wrangler secret put ENCRYPTION_KEY
-#   pnpm exec wrangler secret put USER_EMAILS
+#   pnpm exec cf workers secrets update CALENDAR_URL --worker cal --type secret_text
+#   pnpm exec cf workers secrets update ENCRYPTION_KEY --worker cal --type secret_text
+#   pnpm exec cf workers secrets update USER_EMAILS --worker cal --type secret_text
 
 # One or more comma-separated feeds (https://, webcal:// or fernet://...).
 CALENDAR_URL=https://calendar.google.com/calendar/ical/example%40gmail.com/public/basic.ics
