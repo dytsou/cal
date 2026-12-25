@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-i18n="apiTitle">API · 行事曆</title>
+    <link rel="icon" type="image/png" href="asset/favicon.png" />
+    <link rel="stylesheet" href="app.css" />
+    <script>
+      // Choose the theme before the first paint: ?theme= wins, then the device setting.
+      (function () {
+        var theme = new URLSearchParams(location.search).get('theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="page api">
+      <header class="masthead">
+        <p class="kicker" data-i18n="calendar">行事曆</p>
+        <h1>API</h1>
+      </header>
+      <p data-i18n="apiIntro">Base URL：<code>/cal</code>。不需要驗證，只接受 <code>GET</code>。</p>
+
+      <h2 data-i18n="page">頁面</h2>
+      <details class="op" open>
+        <summary>
+          <span class="method">GET</span>
+          <code class="path">/</code>
+          <span data-i18n="pageSummary">行事曆頁面</span>
+        </summary>
+        <p data-i18n="pageIntro">檢視方式、日期、主題和語言都用網址參數指定。</p>
+        <form action="./" target="_blank">
+          <h3>Parameters</h3>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <label for="mode">mode</label>
+                  <small>string (query)</small>
+                </th>
+                <td>
+                  <p data-i18n="mode">檢視方式：月、週或日。預設 <code>week</code>。</p>
+                  <select id="mode" name="mode">
+                    <option>month</option>
+                    <option selected>week</option>
+                    <option>day</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <label for="date">date</label>
+                  <small>string (query)</small>
+                </th>
+                <td>
+                  <p data-i18n="date">要看的那一天，格式 <code>YYYYMMDD</code>。預設今天。</p>
+                  <input
+                    id="date"
+                    name="date"
+                    inputmode="numeric"
+                    pattern="[0-9]{8}"
+                    title="YYYYMMDD"
+                    placeholder="20261225"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <label for="theme">theme</label>
+                  <small>string (query)</small>
+                </th>
+                <td>
+                  <p data-i18n="theme">
+                    <code>light</code> 或 <code>dark</code>。預設跟隨裝置的外觀設定。
+                  </p>
+                  <select id="theme" name="theme">
+                    <option value="" data-i18n="device">跟隨裝置</option>
+                    <option>light</option>
+                    <option>dark</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <label for="lang">lang</label>
+                  <small>string (query)</small>
+                </th>
+                <td>
+                  <p data-i18n="lang">
+                    <code>zh-Hant</code> 或
+                    <code>en</code>。預設跟隨裝置語言：中文裝置顯示中文，其他顯示英文。
+                  </p>
+                  <select id="lang" name="lang">
+                    <option value="" data-i18n="device">跟隨裝置</option>
+                    <option>zh-Hant</option>
+                    <option>en</option>
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <button class="execute" data-i18n="execute">Execute（開新分頁）</button>
+        </form>
+        <h3>Responses</h3>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">200</th>
+              <td><p data-i18n="page200">HTML 頁面。無效的參數值會改用預設值。</p></td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+
+      <h2 data-i18n="events">事件</h2>
+      <details class="op" open>
+        <summary>
+          <span class="method">GET</span>
+          <code class="path">/api/events</code>
+          <span data-i18n="eventsSummary">取得一段期間的行程</span>
+        </summary>
+        <p data-i18n="eventsIntro">
+          範圍會擴大到完整的 UTC 日，最長 100 天。結果依開始時間排序，並快取 10
+          分鐘；行事曆來源讀取失敗時，可能回傳最多 24 小時前的結果。
+        </p>
+        <form action="api/events" target="_blank">
+          <h3>Parameters</h3>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <label for="from">from</label>
+                  <small>string (query)</small>
+                </th>
+                <td>
+                  <p data-i18n="from">開始時間，ISO 8601 日期或時間。省略時是今天（UTC）。</p>
+                  <input id="from" name="from" value="2026-12-25" required />
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <label for="to">to</label>
+                  <small>string (query)</small>
+                </th>
+                <td>
+                  <p data-i18n="to">
+                    結束時間（不含），格式同上。省略時是 <code>from</code> 之後 14 天。
+                  </p>
+                  <input id="to" name="to" value="2027-01-08" required />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <button class="execute" data-i18n="execute">Execute（開新分頁）</button>
+        </form>
+        <h3>Responses</h3>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">200</th>
+              <td>
+                <p data-i18n="events200">這段期間的行程，<code>application/json</code>。</p>
+                <pre tabindex="0" role="region" aria-label="200 example"><code>{
+  "events": [
+    {
+      "start": "2026-12-25T02:00:00.000Z",
+      "end": "2026-12-25T03:00:00.000Z",
+      "allDay": false,
+      "title": "公開講座",
+      "location": "台北"
+    },
+    {
+      "start": "2026-12-26",
+      "end": "2026-12-27",
+      "allDay": true,
+      "busy": true
+    }
+  ]
+}</code></pre>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">400</th>
+              <td>
+                <p data-i18n="events400">
+                  時間無法解析、<code>to</code> 不晚於 <code>from</code>，或超過 100 天。
+                </p>
+                <pre
+                  tabindex="0"
+                  role="region"
+                  aria-label="400 example"
+                ><code>{ "error": "invalid_range" }</code></pre>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">405</th>
+              <td>
+                <p data-i18n="events405">使用了 <code>GET</code> 以外的方法。回應是純文字。</p>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">503</th>
+              <td>
+                <p data-i18n="events503">行事曆來源讀取失敗，也沒有可用的快取。</p>
+                <pre
+                  tabindex="0"
+                  role="region"
+                  aria-label="503 example"
+                ><code>{ "error": "calendar_unavailable" }</code></pre>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+
+      <h2>Schemas</h2>
+      <details class="op schema" open>
+        <summary><code class="path">Event</code></summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">start <small>string</small></th>
+              <td>
+                <p data-i18n="start">
+                  開始。一般行程是 UTC 時間，全天行程是 <code>YYYY-MM-DD</code>。
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">end <small>string</small></th>
+              <td>
+                <p data-i18n="end">結束，格式同 <code>start</code>。全天行程不含這一天。</p>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">allDay <small>boolean</small></th>
+              <td><p data-i18n="allDay">是否為全天行程。</p></td>
+            </tr>
+            <tr>
+              <th scope="row">title <small>string</small></th>
+              <td><p data-i18n="title">標題。只有公開行程才有，可能是空字串。</p></td>
+            </tr>
+            <tr>
+              <th scope="row">location <small>string</small></th>
+              <td><p data-i18n="location">地點。只有公開行程才有，可能是空字串。</p></td>
+            </tr>
+            <tr>
+              <th scope="row">busy <small>boolean</small></th>
+              <td>
+                <p data-i18n="busy">只有非公開行程才有，值固定是 <code>true</code>。</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+      <p><a href="./" data-keep-query data-i18n="back">回行事曆</a></p>
+    </div>
+    <script src="i18n.js"></script>
+  </body>
+</html>
