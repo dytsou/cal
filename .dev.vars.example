@@ -1,0 +1,17 @@
+# Local preview only (`pnpm preview` reads .dev.vars). Copy to .dev.vars and fill in.
+# Production uses the same names as Worker secrets:
+#   pnpm exec wrangler secret put CALENDAR_URL
+#   pnpm exec wrangler secret put ENCRYPTION_KEY
+#   pnpm exec wrangler secret put USER_EMAILS
+
+# One or more comma-separated feeds (https://, webcal:// or fernet://...).
+CALENDAR_URL=https://calendar.google.com/calendar/ical/example%40gmail.com/public/basic.ics
+
+# Needed only when a feed is a fernet:// token (scripts/encrypt-urls.js prints them).
+# ENCRYPTION_KEY=
+
+# Comma-separated addresses of the calendar owner. An event they declined is hidden.
+# USER_EMAILS=you@example.com
+
+# Zone for floating times (no Z and no TZID). Defaults to UTC.
+# DEFAULT_TIMEZONE=Asia/Taipei

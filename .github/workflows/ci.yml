@@ -28,47 +28,21 @@ jobs:
       - name: Run tests
         run: pnpm test
 
-      - name: Create .env file
-        env:
-          WORKER_URL: ${{ secrets.WORKER_URL }}
-        run: |
-          {
-            [ -n "$WORKER_URL" ] && echo "WORKER_URL=$WORKER_URL" || echo "WORKER_URL="
-          } > .env
-
       - name: Run build
         run: pnpm build
 
       - name: Verify build output
-        env:
-          WORKER_URL: ${{ secrets.WORKER_URL }}
         run: |
-          if [ ! -f dist/index.html ]; then
-            echo "Error: dist/index.html was not generated"
-            exit 1
-          fi
-          if [ ! -f dist/asset/favicon.png ]; then
-            echo "Error: dist/asset/favicon.png was not copied"
-            exit 1
-          fi
-          if grep -q "calendarUrls:" dist/index.html; then
-            echo "Error: calendarUrls should not be in HTML (managed via Worker secrets)"
-            exit 1
-          fi
-          if grep -q "{{WORKER_URL}}" dist/index.html; then
-            echo "Error: {{WORKER_URL}} placeholder was not replaced"
-            exit 1
-          fi
-          if [ -n "$WORKER_URL" ]; then
-            if ! grep -qF "$WORKER_URL/calendar.html" dist/index.html; then
-              echo "Error: WORKER_URL secret is set but the built calendar iframe does not point to it."
-              echo "       The build likely fell back to the open-web-calendar default, which bypasses"
-              echo "       the proxy Worker and results in an empty calendar (no events)."
+          for file in dist/index.html dist/app.js dist/app.css dist/asset/favicon.png; do
+            if [ ! -f "$file" ]; then
+              echo "Error: $file was not generated"
               exit 1
             fi
-            echo "✓ Calendar iframe points to the configured Worker URL"
-          fi
+          done
           echo "✓ Build verification passed"
+
+      - name: Check the Worker bundles
+        run: pnpm exec wrangler deploy --config wrangler.site.toml --dry-run --outdir "$RUNNER_TEMP/worker-bundle"
 
       - name: Upload build artifact
         if: github.ref == 'refs/heads/main'

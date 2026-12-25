@@ -9,14 +9,16 @@
   "files": [
     "scripts/build.js",
     "scripts/encrypt-urls.js",
-    "worker.js",
-    "wrangler.toml.example",
-    "index.html.template",
+    "src/",
+    "web/",
+    "asset/",
+    "wrangler.site.toml",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "node scripts/build.js",
+    "preview": "node scripts/build.js && echo Preview: http://localhost:8787/cal/ && wrangler dev --config wrangler.site.toml --port 8787",
     "test": "node --test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
