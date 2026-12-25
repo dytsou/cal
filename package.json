@@ -1,6 +1,6 @@
 {
   "name": "@dytsou/calendar-build",
-  "version": "2.4.11",
+  "version": "3.0.0",
   "description": "Build script for calendar HTML from template and environment variables",
   "type": "module",
   "main": "scripts/build.js",
