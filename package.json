@@ -43,7 +43,7 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
-    "prettier": "^3.9.6",
+    "prettier": "^3.10.3",
     "wrangler": "4.176.2"
   },
   "dependencies": {
