@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Builds the static site into dist/: the page from web/ and the icons from asset/.
-// The calendar API is the Worker in src/worker.mjs; wrangler.site.toml deploys both together.
+// The calendar API is the Worker in src/worker.mjs; cloudflare.config.ts deploys both together.
 // Calendar feeds are Worker secrets, so nothing about them is read or written here.
 
 const fs = require('fs');

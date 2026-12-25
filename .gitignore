@@ -1,10 +1,7 @@
 # Environment variables
 .env
 
-# Cloudflare Worker configuration (may contain personal domains)
-wrangler.toml
-
-# Local secrets for `wrangler dev` (pnpm preview)
+# Local secrets for `cf dev` (pnpm preview)
 .dev.vars
 
 # Built files (optional - uncomment if you want to ignore built index.html)
@@ -16,6 +13,7 @@ node_modules/
 
 # Cloudflare Workers
 .wrangler/
+.cloudflare/
 dist/
 
 # Build artifacts
@@ -32,5 +30,3 @@ Thumbs.db
 *.swp
 *.swo
 *~
-
-

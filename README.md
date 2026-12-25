@@ -53,18 +53,18 @@ before the first deploy; without `CALENDAR_URL` the page shows "無法載入行�
 
 ```bash
 # One or more feeds, comma-separated (https://, webcal:// or fernet://… tokens)
-pnpm exec wrangler secret put CALENDAR_URL
+pnpm exec cf workers secrets update CALENDAR_URL --worker cal --type secret_text
 
 # Only if a feed is a fernet:// token. Generate a key with:
 #   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-pnpm exec wrangler secret put ENCRYPTION_KEY
+pnpm exec cf workers secrets update ENCRYPTION_KEY --worker cal --type secret_text
 
 # Your own addresses, comma-separated. Events you declined are hidden.
-pnpm exec wrangler secret put USER_EMAILS
+pnpm exec cf workers secrets update USER_EMAILS --worker cal --type secret_text
 ```
 
-`DEFAULT_TIMEZONE` is optional; set it as a plain variable in the Cloudflare dashboard (or in
-`wrangler.site.toml`) if your feeds contain floating times, for example `Asia/Taipei`.
+`DEFAULT_TIMEZONE` is optional; set it in `cloudflare.config.ts` (`env: { DEFAULT_TIMEZONE:
+bindings.text('…') }` under `worker`) if your feeds contain floating times, for example `Asia/Taipei`.
 
 To encrypt feed addresses, put `CALENDAR_URL` and `ENCRYPTION_KEY` in `.env` and run
 `node scripts/encrypt-urls.js`. Use the printed `fernet://` tokens as the `CALENDAR_URL` value.
@@ -77,19 +77,19 @@ For a Google Calendar, use the "Public URL to iCal format" link from the calenda
 ```bash
 pnpm install
 cp .dev.vars.example .dev.vars   # fill in CALENDAR_URL, and the others you need
-pnpm run preview                 # builds dist/ and runs wrangler dev on port 8787
+pnpm run preview                 # builds dist/ and runs cf dev on port 8787
 ```
 
 Open http://localhost:8787/cal/. `.dev.vars` is git-ignored; it holds the same names as the secrets above.
 
 ### 3. Deploy
 
-`.github/workflows/deploy.yml` deploys `wrangler.site.toml` after CI passes on `main`. It needs the
+`.github/workflows/deploy.yml` runs `cf deploy` after CI passes on `main`. It needs the
 `CLOUDFLARE_API_TOKEN` (Workers Scripts edit on the account, Workers Routes edit on the `tsou.me`
 zone) and `CLOUDFLARE_ACCOUNT_ID` repository secrets. The Worker serves the page at
 https://dy.tsou.me/cal/ through the routes `dy.tsou.me/cal` and `dy.tsou.me/cal/*`.
 
-Deploy by hand with `pnpm deploy`. That builds `dist/`, then deploys `wrangler.site.toml`.
+Deploy by hand with `pnpm deploy`. That builds `dist/`, then runs `cf deploy`.
 
 ## URL parameters
 
@@ -107,7 +107,7 @@ The page has no view, date, theme or language controls; these parameters are the
 ## Scripts
 
 - `pnpm run build` - Copies `web/` and `asset/` into `dist/`
-- `pnpm run preview` - Build, then `wrangler dev` on port 8787
+- `pnpm run preview` - Build, then `cf dev` on port 8787
 - `pnpm deploy` - Build, then deploy the `cal` Worker
 - `pnpm test` - Runs the tests in `test/` (`node --test`)
 - `pnpm format` / `pnpm format:check` - Prettier
@@ -122,7 +122,8 @@ The page has no view, date, theme or language controls; these parameters are the
 - `asset/` - Icons, copied to `dist/asset/`
 - `scripts/build.js` - Builds `dist/`
 - `scripts/encrypt-urls.js` - Encrypts feed addresses for `fernet://` use
-- `wrangler.site.toml` - Worker config: routes, static assets, and which requests run the Worker
+- `cloudflare.config.ts` - Worker config: routes, static assets, and which requests run the Worker
+- `wrangler.config.ts` - Build settings; `cf` uses Wrangler as its bundler
 - `test/` - Tests; `test/fixtures/feed.ics` is a synthetic feed with no real data
 
 ## Install Package

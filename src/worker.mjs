@@ -1,5 +1,5 @@
 // Serves the calendar API at /cal/api/events. Everything else under /cal is static and comes
-// from dist/ (see wrangler.site.toml, run_worker_first).
+// from dist/ (see cloudflare.config.ts, runWorkerFirst).
 import { decryptFernet } from './fernet.mjs';
 import { expandCalendar } from './ics.mjs';
 import { toViewEvent } from './privacy.mjs';
