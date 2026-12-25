@@ -1,7 +1,8 @@
 // Page language: ?lang= wins, then the device setting. The HTML itself is Traditional Chinese;
 // for English, every [data-i18n] element gets its text from HTML_EN.
-// A classic script, so English is in place before the first paint; `i18n` is a global.
-const HTML_EN = {
+// The pages load it (alone or inside app.js) as a blocking script, so English is in place before
+// the first paint.
+const HTML_EN: Record<string, string> = {
   calendar: 'Calendar',
   note: 'Times are shown in this device’s time zone. “Busy” marks a non-public event; only its time is shown.',
   event: 'Event',
@@ -45,7 +46,7 @@ const TEXT = {
     loadFailed: '無法載入行事曆，請稍後再試。',
     busy: '忙碌',
     untitled: '（無標題）',
-    more: n => `另有 ${n} 項`,
+    more: (n: number) => `另有 ${n} 項`,
     allDay: '全天',
     busyDetail: '非公開行程，只顯示時段。',
   },
@@ -54,7 +55,7 @@ const TEXT = {
     loadFailed: 'The calendar could not be loaded. Please try again later.',
     busy: 'Busy',
     untitled: '(No title)',
-    more: n => `${n} more`,
+    more: (n: number) => `${n} more`,
     allDay: 'All day',
     busyDetail: 'Non-public event; only its time is shown.',
   },
@@ -62,15 +63,16 @@ const TEXT = {
 
 const asked = new URLSearchParams(location.search).get('lang');
 const device = navigator.language.toLowerCase().startsWith('zh') ? 'zh-Hant' : 'en';
-const lang = Object.hasOwn(TEXT, asked ?? '') ? asked : device;
+const lang = asked === 'zh-Hant' || asked === 'en' ? asked : device;
 
 document.documentElement.lang = lang;
 if (lang === 'en') {
-  for (const node of document.querySelectorAll('[data-i18n]')) {
-    node.innerHTML = HTML_EN[node.dataset.i18n];
+  for (const node of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    node.innerHTML = HTML_EN[node.dataset.i18n!];
   }
 }
 // Links between the two pages keep ?lang= and ?theme=.
-for (const link of document.querySelectorAll('a[data-keep-query]')) link.search = location.search;
+for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-keep-query]'))
+  link.search = location.search;
 
-const i18n = { locale: lang === 'en' ? 'en-US' : 'zh-TW', text: TEXT[lang] };
+export const i18n = { locale: lang === 'en' ? 'en-US' : 'zh-TW', text: TEXT[lang] };

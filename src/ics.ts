@@ -4,19 +4,34 @@
 // shortcut: other RRULE parts (BYSETPOS, BYMONTH, ordinal BYDAY, ...) show only DTSTART,
 // upgrade when a real feed needs them.
 
-import { readRecords } from './ics/records.mjs';
-import { inWindow, occurrences } from './ics/recurrence.mjs';
-import { DAY_MS, isoDay, isZone, keyOf } from './ics/time.mjs';
+import { type EventRecord, readRecords } from './ics/records.ts';
+import { inWindow, occurrences } from './ics/recurrence.ts';
+import { DAY_MS, isoDay, isZone, keyOf, type Moment } from './ics/time.ts';
 
-/**
- * @param {string} text - the .ics body
- * @param {{from: number, to: number, userEmails?: string[], defaultTimeZone?: string}} options
- *   from/to are UTC instants in ms. Floating times and unknown TZIDs use defaultTimeZone.
- * @returns {Array<{start: string, end: string, allDay: boolean, title: string,
- *   location: string, isPublic: boolean}>} sorted by start. Timed values are ISO instants;
- *   all-day values are YYYY-MM-DD with an exclusive end.
- */
-export function expandCalendar(text, { from, to, userEmails = [], defaultTimeZone = 'UTC' }) {
+export type CalendarOptions = {
+  // UTC instants in ms.
+  from: number;
+  to: number;
+  userEmails?: string[];
+  // Used for floating times and unknown TZIDs.
+  defaultTimeZone?: string;
+};
+
+// Timed values are ISO instants; all-day values are YYYY-MM-DD with an exclusive end.
+export type CalendarEvent = {
+  start: string;
+  end: string;
+  allDay: boolean;
+  title: string;
+  location: string;
+  isPublic: boolean;
+};
+
+// Returns the events sorted by start.
+export function expandCalendar(
+  text: string,
+  { from, to, userEmails = [], defaultTimeZone = 'UTC' }: CalendarOptions
+): CalendarEvent[] {
   const zone = isZone(defaultTimeZone) ? defaultTimeZone : 'UTC';
   const emails = userEmails.map(email => email.toLowerCase());
   const records = readRecords(text, zone, emails);
@@ -31,7 +46,7 @@ export function expandCalendar(text, { from, to, userEmails = [], defaultTimeZon
   };
 
   const replaced = replacedOccurrences(records);
-  const found = [];
+  const found: ReturnType<typeof describe>[] = [];
   for (const record of records) {
     if (record.hidden) continue;
     if (record.recurrenceId) {
@@ -48,17 +63,17 @@ export function expandCalendar(text, { from, to, userEmails = [], defaultTimeZon
 }
 
 // A RECURRENCE-ID override replaces one occurrence of its series, cancelled or not.
-function replacedOccurrences(records) {
-  const replaced = new Map();
+function replacedOccurrences(records: EventRecord[]) {
+  const replaced = new Map<string, Set<string>>();
   for (const record of records) {
     if (!record.recurrenceId) continue;
-    if (!replaced.has(record.uid)) replaced.set(record.uid, new Set());
-    replaced.get(record.uid).add(keyOf(record.recurrenceId));
+    const keys = replaced.get(record.uid) ?? new Set();
+    replaced.set(record.uid, keys.add(keyOf(record.recurrenceId)));
   }
   return replaced;
 }
 
-function describe(record, moment) {
+function describe(record: EventRecord, moment: Moment) {
   const common = { isPublic: record.isPublic, title: record.title, location: record.location };
   if (moment.allDay) {
     return {

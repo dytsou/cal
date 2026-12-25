@@ -2,18 +2,18 @@
 
 /**
  * Helper script to encrypt calendar URLs
- * Usage: node encrypt-urls.js <url1> <url2> ...
- * Or set CALENDAR_URL in .env and run: node encrypt-urls.js
+ * Usage: node encrypt-urls.ts <url1> <url2> ...
+ * Or set CALENDAR_URL in .env and run: node encrypt-urls.ts
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
-const Fernet = require('fernet');
+import fs from 'node:fs';
+import path from 'node:path';
+import Fernet from 'fernet';
 
 // Read .env file
-const envPath = path.join(__dirname, '..', '.env');
+const envPath = path.join(import.meta.dirname, '..', '.env');
 let encryptionKey = '';
-let calendarUrls = [];
+let calendarUrls: string[] = [];
 
 if (fs.existsSync(envPath)) {
   const envContent = fs.readFileSync(envPath, 'utf-8');
@@ -40,7 +40,7 @@ if (args.length > 0) {
 
 if (calendarUrls.length === 0) {
   console.error('Error: No calendar URLs provided');
-  console.error('Usage: node encrypt-urls.js <url1> <url2> ...');
+  console.error('Usage: node encrypt-urls.ts <url1> <url2> ...');
   console.error('Or set CALENDAR_URL in .env file');
   process.exit(1);
 }
@@ -70,6 +70,6 @@ try {
   });
   console.log('\n✅ Copy the encrypted URLs to your .env file\n');
 } catch (error) {
-  console.error('Error encrypting URLs:', error.message);
+  console.error('Error encrypting URLs:', (error as Error).message);
   process.exit(1);
 }

@@ -1,5 +1,5 @@
 // The calendar page and its API at https://dy.tsou.me/cal/. One Worker serves both:
-// src/worker.mjs answers /cal/api/events, and dist/ (web/ + asset/) is served as static assets
+// src/worker.ts answers /cal/api/events, and dist/ (web/ + asset/) is served as static assets
 // (the directory is set in wrangler.config.ts).
 import { defineConfig, triggers } from 'cf/config';
 
@@ -7,7 +7,7 @@ export default defineConfig({
   worker: {
     name: 'cal',
     compatibilityDate: '2026-11-20',
-    entrypoint: 'src/worker.mjs',
+    entrypoint: 'src/worker.ts',
     workersDev: false,
     assets: {
       // Files stay at the root of dist/ and are served under /cal.

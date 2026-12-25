@@ -1,9 +1,13 @@
-import { addDays } from './dates.js';
+import { addDays } from './dates.ts';
+import type { ViewEvent } from './events.ts';
+
+type Segment = { event: ViewEvent; startMin: number; endMin: number };
+export type LaidSegment = Segment & { lane: number; lanes: number };
 
 // The part of each timed event that falls on `day`, as minutes from local midnight.
-export function timedSegments(day, events) {
+export function timedSegments(day: Date, events: ViewEvent[]) {
   const dayEnd = addDays(day, 1);
-  const segments = [];
+  const segments: Segment[] = [];
   for (const event of events) {
     if (event.allDay || event.start >= dayEnd || event.end <= day) continue;
     const startMin = event.start > day ? event.start.getHours() * 60 + event.start.getMinutes() : 0;
@@ -14,11 +18,11 @@ export function timedSegments(day, events) {
 }
 
 // Overlapping events share their time span side by side, in lanes.
-export function layoutLanes(segments) {
-  const sorted = segments.sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
-  const laid = [];
-  let group = [];
-  let laneEnds = [];
+export function layoutLanes(segments: Segment[]) {
+  const sorted = segments.toSorted((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+  const laid: LaidSegment[] = [];
+  let group: (Segment & { lane: number })[] = [];
+  let laneEnds: number[] = [];
   let groupEnd = -1;
   const closeGroup = () => {
     for (const segment of group) laid.push({ ...segment, lanes: laneEnds.length });

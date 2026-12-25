@@ -4,13 +4,13 @@
 const FERNET_VERSION = 0x80;
 const MIN_TOKEN_BYTES = 1 + 8 + 16 + 32;
 
-export function base64UrlToBytes(text) {
+export function base64UrlToBytes(text: string) {
   const base64 = text.replaceAll('-', '+').replaceAll('_', '/');
   const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-  return Uint8Array.from(atob(padded), char => char.codePointAt(0));
+  return Uint8Array.from(atob(padded), char => char.codePointAt(0)!);
 }
 
-export async function decryptFernet(token, key) {
+export async function decryptFernet(token: string, key: string) {
   // The 32-byte key is split as the Fernet spec says: signing key first, encryption key second.
   const keyBytes = base64UrlToBytes(key);
   if (keyBytes.length !== 32) throw new Error('ENCRYPTION_KEY must decode to 32 bytes');

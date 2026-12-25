@@ -1,5 +1,6 @@
-import { monthView } from './components/month-view.js';
-import { HOUR_PX, timeView } from './components/time-view.js';
+import { MonthView } from './components/month-view.tsx';
+import { HOUR_PX, TimeView } from './components/time-view.tsx';
+import { i18n } from './i18n.ts';
 import {
   addDays,
   DATE_TEXT,
@@ -8,16 +9,16 @@ import {
   parseDay,
   startOfDay,
   startOfWeek,
-} from './lib/dates.js';
-import { $ } from './lib/dom.js';
-import { toEvent } from './lib/events.js';
+} from './lib/dates.ts';
+import { $, h } from './lib/dom.ts';
+import { type ApiEvent, toEvent, type ViewEvent } from './lib/events.ts';
 
 const params = new URLSearchParams(location.search);
 const state = {
-  mode: ['month', 'week', 'day'].includes(params.get('mode')) ? params.get('mode') : 'week',
+  mode: ['month', 'day'].find(mode => mode === params.get('mode')) ?? 'week',
   anchor: parseDay(params.get('date')) ?? startOfDay(new Date()),
-  events: [],
-  controller: null,
+  events: [] as ViewEvent[],
+  controller: null as AbortController | null,
 };
 
 function viewRange() {
@@ -48,18 +49,18 @@ async function load() {
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const data = (await res.json()) as { events: ApiEvent[] };
     state.events = data.events.map(toEvent);
     setStatus('');
   } catch (error) {
-    if (error.name === 'AbortError') return;
+    if (controller.signal.aborted) return;
     state.events = [];
     setStatus(i18n.text.loadFailed);
   }
   render();
 }
 
-function setStatus(text) {
+function setStatus(text: string) {
   $('status').textContent = text;
 }
 
@@ -67,18 +68,21 @@ function render() {
   const { start, end } = viewRange();
   $('period').textContent = periodTitle(start, end);
   const events = state.events.filter(event => event.start < end && event.end > start);
+  const dayCount = state.mode === 'day' ? 1 : 7;
   const view = $('view');
   const previousScroll = view.querySelector('.tscroll')?.scrollTop;
   view.replaceChildren(
-    state.mode === 'month'
-      ? monthView(start, events, state.anchor.getMonth())
-      : timeView(start, events, state.mode === 'day' ? 1 : 7)
+    state.mode === 'month' ? (
+      <MonthView start={start} events={events} month={state.anchor.getMonth()} />
+    ) : (
+      <TimeView start={start} events={events} dayCount={dayCount} />
+    )
   );
   const scroller = view.querySelector('.tscroll');
   if (scroller) scroller.scrollTop = previousScroll ?? 7 * HOUR_PX;
 }
 
-function periodTitle(start, end) {
+function periodTitle(start: Date, end: Date) {
   if (state.mode === 'month') {
     return MONTH_TEXT.format(state.anchor);
   }
