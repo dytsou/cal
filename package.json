@@ -22,6 +22,7 @@
     "preview": "node scripts/build.js && echo Preview: http://localhost:8787/cal/ && cf dev --port 8787",
     "deploy": "pnpm run build && cf deploy",
     "test": "node --test",
+    "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "publish:npmjs": "pnpm publish --access public"
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "cf": "^1.4.0",
+    "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "wrangler": "4.176.2"
   },

@@ -7,6 +7,16 @@
     <title data-i18n="calendar">行事曆</title>
     <link rel="icon" type="image/png" href="asset/favicon.png" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="calendar.css" />
+    <link rel="stylesheet" href="time-grid.css" />
+    <link rel="modulepreload" href="components/month-view.js" />
+    <link rel="modulepreload" href="components/time-view.js" />
+    <link rel="modulepreload" href="components/chip.js" />
+    <link rel="modulepreload" href="components/event-detail.js" />
+    <link rel="modulepreload" href="lib/dates.js" />
+    <link rel="modulepreload" href="lib/dom.js" />
+    <link rel="modulepreload" href="lib/events.js" />
+    <link rel="modulepreload" href="lib/lanes.js" />
     <script>
       // Choose the theme before the first paint: ?theme= wins, then the device setting.
       (function () {
@@ -45,6 +55,6 @@
     </dialog>
 
     <script src="i18n.js"></script>
-    <script src="app.js" defer></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
