@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>行事曆</title>
+    <link rel="icon" type="image/png" href="asset/favicon.png" />
+    <link rel="stylesheet" href="app.css" />
+    <script>
+      // Choose the theme before the first paint: ?theme= wins, then the device setting.
+      (function () {
+        var theme = new URLSearchParams(location.search).get('theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <p class="kicker">行事曆</p>
+        <div class="mast-row">
+          <h1 id="period"></h1>
+          <nav class="controls" aria-label="瀏覽行事曆">
+            <div class="seg modes" role="group" aria-label="檢視方式">
+              <button type="button" data-mode="month">月</button>
+              <button type="button" data-mode="week">週</button>
+              <button type="button" data-mode="day">日</button>
+            </div>
+            <button type="button" class="btn" id="prev" aria-label="往前">‹</button>
+            <button type="button" class="btn" id="today">今天</button>
+            <button type="button" class="btn" id="next" aria-label="往後">›</button>
+            <button type="button" class="btn" id="theme">淺色</button>
+          </nav>
+        </div>
+      </header>
+      <p class="status" id="status" role="status"></p>
+      <main id="view"></main>
+      <footer class="colophon">
+        時間依這台裝置的時區顯示。「忙碌」代表非公開行程，只顯示時段。
+      </footer>
+    </div>
+
+    <dialog id="detail" closedby="any" aria-labelledby="detail-title">
+      <article class="detail">
+        <p class="kicker">行程</p>
+        <h2 id="detail-title"></h2>
+        <p class="detail-meta" id="detail-time"></p>
+        <p class="detail-meta" id="detail-where"></p>
+        <form method="dialog">
+          <button type="submit" class="btn">關閉</button>
+        </form>
+      </article>
+    </dialog>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
