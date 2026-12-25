@@ -189,7 +189,7 @@
               <th scope="row">200</th>
               <td>
                 <p data-i18n="events200">這段期間的行程，<code>application/json</code>。</p>
-                <pre tabindex="0" role="region" aria-label="200 example"><code>{
+                <pre><code>{
   "events": [
     {
       "start": "2026-12-25T02:00:00.000Z",
@@ -214,11 +214,7 @@
                 <p data-i18n="events400">
                   時間無法解析、<code>to</code> 不晚於 <code>from</code>，或超過 100 天。
                 </p>
-                <pre
-                  tabindex="0"
-                  role="region"
-                  aria-label="400 example"
-                ><code>{ "error": "invalid_range" }</code></pre>
+                <pre><code>{ "error": "invalid_range" }</code></pre>
               </td>
             </tr>
             <tr>
@@ -231,11 +227,7 @@
               <th scope="row">503</th>
               <td>
                 <p data-i18n="events503">行事曆來源讀取失敗，也沒有可用的快取。</p>
-                <pre
-                  tabindex="0"
-                  role="region"
-                  aria-label="503 example"
-                ><code>{ "error": "calendar_unavailable" }</code></pre>
+                <pre><code>{ "error": "calendar_unavailable" }</code></pre>
               </td>
             </tr>
           </tbody>

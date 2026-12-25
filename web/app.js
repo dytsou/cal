@@ -114,24 +114,27 @@
 
   // ---- rendering ------------------------------------------------------------------------------
 
+  const isAbsent = value => value === null || value === undefined || value === false;
+
+  function setStyle(node, style) {
+    for (const [prop, value] of Object.entries(style)) {
+      if (prop.startsWith('--')) node.style.setProperty(prop, value);
+      else node.style[prop] = value;
+    }
+  }
+
   // h('div', {class, style, onclick, ...}, ...children). Text is always set as text, never HTML.
   function h(tag, props = {}, ...children) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
-      if (value === null || value === undefined || value === false) continue;
+      if (isAbsent(value)) continue;
       if (key === 'class') node.className = value;
       else if (key === 'text') node.textContent = value;
-      else if (key === 'style') {
-        for (const [prop, val] of Object.entries(value)) {
-          if (prop.startsWith('--')) node.style.setProperty(prop, val);
-          else node.style[prop] = val;
-        }
-      } else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else if (key === 'style') setStyle(node, value);
+      else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
       else node.setAttribute(key, value);
     }
-    node.append(
-      ...children.filter(child => child !== null && child !== undefined && child !== false)
-    );
+    node.append(...children.filter(child => !isAbsent(child)));
     return node;
   }
 

@@ -6,8 +6,8 @@
  * Or set CALENDAR_URL in .env and run: node encrypt-urls.js
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const Fernet = require('fernet');
 
 // Read .env file
@@ -27,7 +27,7 @@ if (fs.existsSync(envPath)) {
       calendarUrls = value
         .split(',')
         .map(s => s.trim())
-        .filter(s => s);
+        .filter(Boolean);
     }
   }
 }
