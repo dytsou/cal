@@ -110,15 +110,19 @@ The page has no view, date, theme or language controls; these parameters are the
 - `pnpm run preview` - Build, then `cf dev` on port 8787
 - `pnpm deploy` - Build, then deploy the `cal` Worker
 - `pnpm test` - Runs the tests in `test/` (`node --test`)
+- `pnpm lint` - ESLint: at most 50 lines per function. `pnpm test` also limits files to 300 lines
 - `pnpm format` / `pnpm format:check` - Prettier
 
 ## Project structure
 
 - `src/worker.mjs` - The Worker: routing, configuration, caching of the API response
-- `src/ics.mjs` - Reads `.ics` text, expands recurrences, converts time zones
+- `src/ics.mjs` - Turns `.ics` text into the events of a time window. Its parts are in `src/ics/`:
+  `records.mjs` (parsing), `recurrence.mjs` (`RRULE`) and `time.mjs` (time zones)
 - `src/fernet.mjs` - Decrypts `fernet://` feed addresses with WebCrypto
 - `src/privacy.mjs` - The only place that decides what the page receives
-- `web/` - The page: `index.html`, `api.html`, `app.js`, `i18n.js` (page text), `app.css`
+- `web/` - The pages `index.html` and `api.html`, `app.js` (entry), `i18n.js` (page text) and the styles
+- `web/components/` - Month view, week and day view, event chip, event detail
+- `web/lib/` - Dates, events, overlap lanes and DOM helpers
 - `asset/` - Icons, copied to `dist/asset/`
 - `scripts/build.js` - Builds `dist/`
 - `scripts/encrypt-urls.js` - Encrypts feed addresses for `fernet://` use
