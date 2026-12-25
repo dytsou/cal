@@ -53,7 +53,9 @@ async function load() {
     state.events = data.events.map(toEvent);
     setStatus('');
   } catch (error) {
+    // A newer load() replaced this one.
     if (controller.signal.aborted) return;
+    console.error('calendar load failed:', error);
     state.events = [];
     setStatus(i18n.text.loadFailed);
   }
@@ -90,10 +92,13 @@ function periodTitle(start: Date, end: Date) {
   return `${DATE_TEXT.format(start)} – ${DATE_TEXT.format(addDays(end, -1))}`;
 }
 
-// The API answers from a 10-minute cache, so checking again every 5 minutes is cheap.
-setInterval(() => {
-  if (document.visibilityState === 'visible') void load();
-}, 5 * 60_000);
+function start() {
+  render();
+  void load();
+  // The API answers from a 10-minute cache, so checking again every 5 minutes is cheap.
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void load();
+  }, 5 * 60_000);
+}
 
-render();
-void load();
+start();
