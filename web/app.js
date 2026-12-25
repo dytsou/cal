@@ -2,21 +2,14 @@
   'use strict';
 
   const HOUR_PX = 52;
-  const DOW = ['日', '一', '二', '三', '四', '五', '六'];
-  const DATE_TEXT = new Intl.DateTimeFormat('zh-TW', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const { locale, text: TEXT } = i18n;
+  const formatter = options => new Intl.DateTimeFormat(locale, options);
+  const DATE = { year: 'numeric', month: 'long', day: 'numeric' };
+  const DATE_TEXT = formatter(DATE);
+  const DATE_DOW_TEXT = formatter({ ...DATE, weekday: 'short' });
+  const MONTH_TEXT = formatter({ year: 'numeric', month: 'long' });
+  const DOW_TEXT = formatter({ weekday: 'short' });
   const $ = id => document.getElementById(id);
-
-  const params = new URLSearchParams(location.search);
-  const state = {
-    mode: ['month', 'week', 'day'].includes(params.get('mode')) ? params.get('mode') : 'week',
-    anchor: parseDay(params.get('date')) ?? startOfDay(new Date()),
-    events: [],
-    controller: null,
-  };
 
   // ---- dates ----------------------------------------------------------------------------------
 
@@ -27,7 +20,7 @@
   const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const sameDay = (a, b) => dayKey(a) === dayKey(b);
   const fmtTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const dateText = d => `${DATE_TEXT.format(d)} 週${DOW[d.getDay()]}`;
+  const dateText = d => DATE_DOW_TEXT.format(d);
 
   function parseDay(value) {
     const match = /^(\d{4})(\d{2})(\d{2})$/.exec(value ?? '');
@@ -35,6 +28,14 @@
     const date = new Date(+match[1], +match[2] - 1, +match[3]);
     return date.getMonth() === +match[2] - 1 ? date : null;
   }
+
+  const params = new URLSearchParams(location.search);
+  const state = {
+    mode: ['month', 'week', 'day'].includes(params.get('mode')) ? params.get('mode') : 'week',
+    anchor: parseDay(params.get('date')) ?? startOfDay(new Date()),
+    events: [],
+    controller: null,
+  };
 
   // All-day values are YYYY-MM-DD (local calendar dates); timed values are ISO instants.
   function parseApiTime(value) {
@@ -82,11 +83,13 @@
   // ---- data -----------------------------------------------------------------------------------
 
   async function load() {
+    // Without ?date=, a page left open moves on to the new day.
+    state.anchor = parseDay(params.get('date')) ?? startOfDay(new Date());
     const { start, end } = viewRange();
     state.controller?.abort();
     const controller = new AbortController();
     state.controller = controller;
-    setStatus('載入中…');
+    setStatus(TEXT.loading);
     try {
       const query = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
       const res = await fetch(`api/events?${query}`, {
@@ -100,7 +103,7 @@
     } catch (error) {
       if (error.name === 'AbortError') return;
       state.events = [];
-      setStatus('無法載入行事曆，請稍後再試。');
+      setStatus(TEXT.loadFailed);
     }
     render();
   }
@@ -135,9 +138,6 @@
   function render() {
     const { start, end } = viewRange();
     $('period').textContent = periodTitle(start, end);
-    for (const button of document.querySelectorAll('[data-mode]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
-    }
     const events = state.events.filter(event => event.start < end && event.end > start);
     const view = $('view');
     const previousScroll = view.querySelector('.tscroll')?.scrollTop;
@@ -146,27 +146,24 @@
     );
     const scroller = view.querySelector('.tscroll');
     if (scroller) scroller.scrollTop = previousScroll ?? 7 * HOUR_PX;
-    syncUrl();
   }
 
   function periodTitle(start, end) {
     if (state.mode === 'month') {
-      return `${state.anchor.getFullYear()} 年 ${state.anchor.getMonth() + 1} 月`;
+      return MONTH_TEXT.format(state.anchor);
     }
     if (state.mode === 'day') return dateText(state.anchor);
     return `${DATE_TEXT.format(start)} – ${DATE_TEXT.format(addDays(end, -1))}`;
   }
 
-  function syncUrl() {
-    const query = new URLSearchParams({
-      mode: state.mode,
-      date: dayKey(state.anchor).replaceAll('-', ''),
-      theme: document.documentElement.dataset.theme,
-    });
-    history.replaceState(null, '', `?${query}`);
+  function dayUrl(day) {
+    const query = new URLSearchParams(params);
+    query.set('mode', 'day');
+    query.set('date', dayKey(day).replaceAll('-', ''));
+    return `?${query}`;
   }
 
-  const labelOf = event => (event.busy ? '忙碌' : event.title || '（無標題）');
+  const labelOf = event => (event.busy ? TEXT.busy : event.title || TEXT.untitled);
   const kindOf = event => (event.busy ? 'is-busy' : 'is-public');
   const byStart = (a, b) => b.allDay - a.allDay || a.start - b.start;
 
@@ -196,7 +193,6 @@
     const cells = Array.from({ length: 42 }, (_, i) => {
       const day = addDays(gridStart, i);
       const list = (byDay.get(dayKey(day)) ?? []).sort(byStart);
-      const open = () => goTo('day', day);
       return h(
         'div',
         {
@@ -208,20 +204,13 @@
             .filter(Boolean)
             .join(' '),
         },
-        h('button', {
-          class: 'daynum',
-          type: 'button',
-          text: String(day.getDate()),
-          onclick: open,
-          'aria-label': `${day.getMonth() + 1} 月 ${day.getDate()} 日`,
-        }),
+        h('span', { class: 'daynum', text: String(day.getDate()) }),
         ...list.slice(0, 3).map(chip),
         list.length > 3
-          ? h('button', {
+          ? h('a', {
               class: 'more',
-              type: 'button',
-              text: `另有 ${list.length - 3} 項`,
-              onclick: open,
+              href: dayUrl(day),
+              text: TEXT.more(list.length - 3),
             })
           : null
       );
@@ -229,7 +218,9 @@
     return h(
       'div',
       { class: 'month' },
-      ...DOW.map(label => h('div', { class: 'dow-head', text: `週${label}` })),
+      ...Array.from({ length: 7 }, (_, i) =>
+        h('div', { class: 'dow-head', text: DOW_TEXT.format(addDays(gridStart, i)) })
+      ),
       ...cells
     );
   }
@@ -247,11 +238,11 @@
         h(
           'div',
           { class: `dhead${sameDay(day, today) ? ' is-today' : ''}` },
-          h('span', { class: 'dow', text: `週${DOW[day.getDay()]}` }),
+          h('span', { class: 'dow', text: DOW_TEXT.format(day) }),
           h('span', { class: 'dnum', text: String(day.getDate()) })
         )
       ),
-      h('div', { class: 'allday-label', text: '全天' }),
+      h('div', { class: 'allday-label', text: TEXT.allDay }),
       ...days.map(day => {
         const key = dayKey(day);
         const alldays = events
@@ -358,7 +349,7 @@
   function showDetail(event) {
     $('detail-title').textContent = labelOf(event);
     $('detail-time').textContent = rangeText(event);
-    $('detail-where').textContent = event.busy ? '非公開行程，只顯示時段。' : event.location;
+    $('detail-where').textContent = event.busy ? TEXT.busyDetail : event.location;
     $('detail').showModal();
   }
 
@@ -368,7 +359,7 @@
       const span = sameDay(event.start, last)
         ? dateText(event.start)
         : `${dateText(event.start)} – ${dateText(last)}`;
-      return `${span}　全天`;
+      return `${span}　${TEXT.allDay}`;
     }
     if (sameDay(event.start, event.end)) {
       return `${dateText(event.start)}　${fmtTime(event.start)} – ${fmtTime(event.end)}`;
@@ -376,45 +367,13 @@
     return `${dateText(event.start)} ${fmtTime(event.start)} – ${dateText(event.end)} ${fmtTime(event.end)}`;
   }
 
-  // ---- navigation -----------------------------------------------------------------------------
+  // ---- start ----------------------------------------------------------------------------------
 
-  function goTo(mode, anchor) {
-    state.mode = mode;
-    state.anchor = anchor;
-    void load();
-  }
-
-  function shift(direction) {
-    const a = state.anchor;
-    const next =
-      state.mode === 'month'
-        ? new Date(a.getFullYear(), a.getMonth() + direction, 1)
-        : addDays(a, direction * (state.mode === 'week' ? 7 : 1));
-    goTo(state.mode, next);
-  }
-
-  function setTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    $('theme').textContent = theme === 'dark' ? '淺色' : '深色';
-  }
-
-  document.querySelector('.modes').addEventListener('click', event => {
-    const button = event.target.closest('[data-mode]');
-    if (button) goTo(button.dataset.mode, state.anchor);
-  });
-  $('prev').addEventListener('click', () => shift(-1));
-  $('next').addEventListener('click', () => shift(1));
-  $('today').addEventListener('click', () => goTo(state.mode, startOfDay(new Date())));
-  $('theme').addEventListener('click', () => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-    render();
-  });
   // The API answers from a 10-minute cache, so checking again every 5 minutes is cheap.
   setInterval(() => {
     if (document.visibilityState === 'visible') void load();
   }, 5 * 60_000);
 
-  setTheme(document.documentElement.dataset.theme);
   render();
   void load();
 })();

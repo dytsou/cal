@@ -10,7 +10,7 @@ both reads the feeds and serves the page, so nothing else is needed.
 - Privacy by default: only PUBLIC events show a title and location; everything else is a busy block
 - Feed addresses can be stored encrypted (`fernet://`), so they never appear in the Worker's settings in plain text
 - Declined and cancelled events are hidden
-- URL parameters for view, date and theme
+- URL parameters for view, date, theme and language (Traditional Chinese or English)
 
 ## How it works
 
@@ -89,15 +89,17 @@ Open http://localhost:8787/cal/. `.dev.vars` is git-ignored; it holds the same n
 zone) and `CLOUDFLARE_ACCOUNT_ID` repository secrets. The Worker serves the page at
 https://dy.tsou.me/cal/ through the routes `dy.tsou.me/cal` and `dy.tsou.me/cal/*`.
 
-Deploy by hand with `pnpm run build && pnpm exec wrangler deploy --config wrangler.site.toml`.
+Deploy by hand with `pnpm deploy`. That builds `dist/`, then deploys `wrangler.site.toml`.
 
 ## URL parameters
 
 - `mode` - `month`, `week` (default) or `day`
 - `date` - `YYYYMMDD`, the day to show (for example `date=20261225`)
 - `theme` - `light` or `dark`. Without it, the device's color-scheme preference is used.
+- `lang` - `zh-Hant` or `en`. Without it, Chinese devices get Chinese and all others English.
 
-The page keeps these parameters up to date as you navigate. Examples:
+The page has no view, date, theme or language controls; these parameters are the only way to choose them.
+`/cal/api.html` explains them. Examples:
 
 - `/cal/?mode=month&date=20261201&theme=dark`
 - `/cal/?mode=week&date=20261228`
@@ -106,6 +108,7 @@ The page keeps these parameters up to date as you navigate. Examples:
 
 - `pnpm run build` - Copies `web/` and `asset/` into `dist/`
 - `pnpm run preview` - Build, then `wrangler dev` on port 8787
+- `pnpm deploy` - Build, then deploy the `cal` Worker
 - `pnpm test` - Runs the tests in `test/` (`node --test`)
 - `pnpm format` / `pnpm format:check` - Prettier
 
@@ -115,7 +118,7 @@ The page keeps these parameters up to date as you navigate. Examples:
 - `src/ics.mjs` - Reads `.ics` text, expands recurrences, converts time zones
 - `src/fernet.mjs` - Decrypts `fernet://` feed addresses with WebCrypto
 - `src/privacy.mjs` - The only place that decides what the page receives
-- `web/` - The page: `index.html`, `app.js`, `app.css`
+- `web/` - The page: `index.html`, `api.html`, `app.js`, `i18n.js` (page text), `app.css`
 - `asset/` - Icons, copied to `dist/asset/`
 - `scripts/build.js` - Builds `dist/`
 - `scripts/encrypt-urls.js` - Encrypts feed addresses for `fernet://` use
