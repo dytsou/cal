@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "prettier": "^3.9.6",
-    "wrangler": "4.171.1"
+    "wrangler": "4.176.2"
   },
   "dependencies": {
     "fernet": "^0.3.3",
