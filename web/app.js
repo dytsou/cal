@@ -381,7 +381,7 @@
   function goTo(mode, anchor) {
     state.mode = mode;
     state.anchor = anchor;
-    load();
+    void load();
   }
 
   function shift(direction) {
@@ -411,10 +411,10 @@
   });
   // The API answers from a 10-minute cache, so checking again every 5 minutes is cheap.
   setInterval(() => {
-    if (document.visibilityState === 'visible') load();
+    if (document.visibilityState === 'visible') void load();
   }, 5 * 60_000);
 
   setTheme(document.documentElement.dataset.theme);
   render();
-  load();
+  void load();
 })();
