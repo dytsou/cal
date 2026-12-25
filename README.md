@@ -1,116 +1,126 @@
 # Calendar App
 
-A simple calendar application that displays multiple calendar feeds using Open Web Calendar.
+A personal calendar page that shows one or more iCalendar (`.ics`) feeds. A single Cloudflare Worker
+both reads the feeds and serves the page, so nothing else is needed.
 
 ## Features
 
-- Display multiple calendar feeds simultaneously
-- Dark theme with customizable styling
-- Full-height responsive design
-- URL parameters for view mode and date selection
-- Liquid-glass query panel (hover the top-right corner to reveal) for changing `mode` and `date` without editing the URL manually
-- Clean interface without menu buttons or navigation controls
+- Month, week and day views (week starts on Sunday), in a paper-calendar style with a dark theme
+- Several feeds merged into one view; recurring events, all-day events and time zones are handled
+- Privacy by default: only PUBLIC events show a title and location; everything else is a busy block
+- Feed addresses can be stored encrypted (`fernet://`), so they never appear in the Worker's settings in plain text
+- Declined and cancelled events are hidden
+- URL parameters for view, date and theme
+
+## How it works
+
+```
+browser ──► /cal/                 static page (dist/, from web/ and asset/)
+browser ──► /cal/api/events       src/worker.mjs: fetch feeds → expand recurrence → sanitize → JSON
+```
+
+`src/worker.mjs` answers `/cal/api/events?from=…&to=…` (ISO times, at most 100 days). It fetches the
+feeds named in `CALENDAR_URL`, expands them into the requested window and returns only what the
+page may show. Answers are cached for 10 minutes; if a refresh fails, a cached answer up to 24 hours
+old is served instead, and when nothing is cached the API returns `503`.
+
+### Privacy rules
+
+- An event shows its title and location only if its `CLASS` is `PUBLIC`. Any other event, including one
+  with no `CLASS`, is returned as `{ start, end, allDay, busy: true }`.
+- Descriptions, attendees, organizers, calendar names and feed addresses are never sent.
+- Events with `STATUS:CANCELLED`, and events where an attendee matching one of `USER_EMAILS` has
+  `PARTSTAT=DECLINED`, are dropped.
+- `.ics` files are never served; the page only receives the JSON above.
+
+### Recurrence and time zones
+
+Supported: `FREQ` DAILY, WEEKLY, MONTHLY and YEARLY, with `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY` (not
+combined with YEARLY), `WKST`, plus `EXDATE` and `RECURRENCE-ID` overrides.
+Anything else in an `RRULE` (for example `BYSETPOS`, `BYMONTH`, or ordinal `BYDAY` such as `1MO`)
+shows only the first occurrence.
+
+Times with `TZID` use that zone; `Z` times use UTC. Floating times (no `Z` and no `TZID`), and
+`TZID` values the runtime does not know, use `DEFAULT_TIMEZONE` (default `UTC`). Recurring events keep
+their wall-clock time across DST changes.
 
 ## Setup
 
-### 1. Configure Cloudflare Worker Secrets
+### 1. Set the Worker secrets
 
-Calendar URLs are now managed via Cloudflare Worker secrets for better security and centralized management.
-
-**Set up your Cloudflare Worker secrets:**
+The feeds and keys are Worker secrets, not files in this repository. Set them on the `cal` Worker
+before the first deploy; without `CALENDAR_URL` the page shows "無法載入行事曆" and the API returns `503`.
 
 ```bash
-# Set calendar URLs (comma-separated, can be plain or fernet:// encrypted)
-wrangler secret put CALENDAR_URL
-# Enter: https://calendar.google.com/calendar/ical/example%40gmail.com/public/basic.ics,https://calendar.google.com/calendar/ical/another%40gmail.com/public/basic.ics
+# One or more feeds, comma-separated (https://, webcal:// or fernet://… tokens)
+pnpm exec wrangler secret put CALENDAR_URL
 
-# Set encryption key (if using fernet:// encrypted URLs)
-wrangler secret put ENCRYPTION_KEY
-# Enter your Fernet encryption key (base64url-encoded 32-byte key)
-# Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''))"
+# Only if a feed is a fernet:// token. Generate a key with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+pnpm exec wrangler secret put ENCRYPTION_KEY
 
-# Enable the privacy-safe final-view cache with an opaque HMAC identity key
-wrangler secret put CACHE_IDENTITY_SECRET
-# Use a separate random secret; do not reuse a calendar URL or encryption key
+# Your own addresses, comma-separated. Events you declined are hidden.
+pnpm exec wrangler secret put USER_EMAILS
 ```
 
-**Getting Google Calendar iCal URLs:**
+`DEFAULT_TIMEZONE` is optional; set it as a plain variable in the Cloudflare dashboard (or in
+`wrangler.site.toml`) if your feeds contain floating times, for example `Asia/Taipei`.
 
-- Go to your Google Calendar settings
-- Find the calendar you want to share
-- Click "Integrate calendar" or "Get shareable link"
-- Copy the "Public URL to iCal format" link
-- URL-encode special characters (e.g., `@` becomes `%40`)
+To encrypt feed addresses, put `CALENDAR_URL` and `ENCRYPTION_KEY` in `.env` and run
+`node scripts/encrypt-urls.js`. Use the printed `fernet://` tokens as the `CALENDAR_URL` value.
 
-### 2. Configure Local Development (Optional)
+For a Google Calendar, use the "Public URL to iCal format" link from the calendar's settings
+(percent-encode the `@` in the address as `%40`).
 
-1. Copy `.env.example` to `.env`:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Edit `.env` and set your Cloudflare Worker URL (optional):
-
-   ```
-   WORKER_URL=https://cal-proxy.yourdomain.com
-   ```
-
-   If not set, defaults to `https://open-web-calendar.hosted.quelltext.eu`
-
-### 3. Build the HTML File
+### 2. Local preview
 
 ```bash
-# Option 1: Using npm/pnpm (after installing)
 pnpm install
-pnpm run build
-# or use the global command if installed globally
-calendar-build
-
-# Option 2: Direct execution
-node scripts/build.js
+cp .dev.vars.example .dev.vars   # fill in CALENDAR_URL, and the others you need
+pnpm run preview                 # builds dist/ and runs wrangler dev on port 8787
 ```
 
-### 4. Deploy and Open
+Open http://localhost:8787/cal/. `.dev.vars` is git-ignored; it holds the same names as the secrets above.
 
-- `dist/` (the page plus `asset/`) is served at https://dy.tsou.me/cal/ by the `cal` Worker in `wrangler.site.toml`. `.github/workflows/deploy.yml` runs `wrangler deploy --config wrangler.site.toml --assets <artifact>` after CI passes for a push to `main` (the artifact is downloaded outside the workspace and only supplies the static files); it needs the `CLOUDFLARE_API_TOKEN` (Workers Scripts edit on the account, Workers Routes edit on the `tsou.me` zone) and `CLOUDFLARE_ACCOUNT_ID` secrets.
-- The Worker takes the routes `dy.tsou.me/cal` and `dy.tsou.me/cal/*`. They are more specific than the `dytsou/site` front door's `dy.tsou.me/*`, so those requests reach it directly. `assets.base_path = "/cal"` serves the files from the root of `dist/` under that prefix.
-- The calendar-proxy Worker (`wrangler.toml`, see `wrangler.toml.example`) automatically adds calendar URLs from secrets to all requests
+### 3. Deploy
 
-## URL Parameters
+`.github/workflows/deploy.yml` deploys `wrangler.site.toml` after CI passes on `main`. It needs the
+`CLOUDFLARE_API_TOKEN` (Workers Scripts edit on the account, Workers Routes edit on the `tsou.me`
+zone) and `CLOUDFLARE_ACCOUNT_ID` repository secrets. The Worker serves the page at
+https://dy.tsou.me/cal/ through the routes `dy.tsou.me/cal` and `dy.tsou.me/cal/*`.
 
-The calendar supports URL parameters for navigation:
+Deploy by hand with `pnpm run build && pnpm exec wrangler deploy --config wrangler.site.toml`.
 
-- **`?mode=month`** - Show month view
-- **`?mode=week`** - Show week view (default)
-- **`?mode=day`** - Show day view
-- **`?date=YYYYMMDD`** - Navigate to a specific date (e.g., `?date=20250115`)
-- **`?theme=dark`** - Force dark theme
-- **`?theme=light`** - Force light theme
+## URL parameters
 
-**Theme:** The calendar uses your browser's color scheme preference by default. You can override it using the `?theme=` URL parameter.
+- `mode` - `month`, `week` (default) or `day`
+- `date` - `YYYYMMDD`, the day to show (for example `date=20261225`)
+- `theme` - `light` or `dark`. Without it, the device's color-scheme preference is used.
 
-**Query panel:** A round, translucent glass **Query** button sits in the **top-right corner**. It stays invisible until you move your mouse into that corner, at which point it fades in. Click it to open a floating panel where you can set `mode` and `date`; click **Apply** to update the URL and reload the calendar. Other query parameters (such as `theme`) are preserved.
+The page keeps these parameters up to date as you navigate. Examples:
 
-**Examples:**
+- `/cal/?mode=month&date=20261201&theme=dark`
+- `/cal/?mode=week&date=20261228`
 
-- `index.html?mode=month` - Month view (uses browser theme preference)
-- `index.html?mode=week&date=20250115` - Week view for the week containing January 15, 2025
-- `index.html?mode=day&date=20250320` - Day view for March 20, 2025
-- `index.html?theme=light` - Light theme with default week view
-- `index.html?mode=month&theme=dark` - Month view with dark theme
+## Scripts
 
-## Final-view cache
+- `pnpm run build` - Copies `web/` and `asset/` into `dist/`
+- `pnpm run preview` - Build, then `wrangler dev` on port 8787
+- `pnpm test` - Runs the tests in `test/` (`node --test`)
+- `pnpm format` / `pnpm format:check` - Prettier
 
-When CACHE_IDENTITY_SECRET is configured, the Worker caches only successful, sanitized calendar pages and explicit calendar-data responses. The cache identity is an opaque HMAC digest of the configured source/filtering material and safe view parameters; viewer-provided url parameters never select a source or enter the identity.
+## Project structure
 
-The normal freshness window is 10 minutes. A stale hit is served immediately, refreshed in the background, and can automatically revalidate in the calendar frame. A successful representation is retained for up to 24 hours as a last-known-good fallback when an upstream refresh fails. Viewer responses remain Cache-Control: no-store and do not expose cache timestamps.
-
-The Cache API is local to the data center handling the request, so the first request in a new location can still be a cold miss. Static assets, calendar-file downloads, authenticated/cookie-bearing requests, and unrecognized JSON resources bypass this final-view cache. If CACHE_IDENTITY_SECRET is missing, the Worker safely falls back to the live path.
-
-Changes to CALENDAR_URL, ENCRYPTION_KEY, or USER_EMAILS select new cache identities. Bump FINAL_VIEW_CACHE_VERSION in worker.js whenever privacy filtering or response-shape rules change. Existing entries then become unreachable without exposing or purging their contents.
-
-Set `CACHE_BYPASS=1` as a temporary incident or rollback control to disable cache reads, writes, and refreshes. Rotate `CACHE_IDENTITY_SECRET` to move to a new opaque namespace; keep it high-entropy and separate from the calendar or encryption secrets.
+- `src/worker.mjs` - The Worker: routing, configuration, caching of the API response
+- `src/ics.mjs` - Reads `.ics` text, expands recurrences, converts time zones
+- `src/fernet.mjs` - Decrypts `fernet://` feed addresses with WebCrypto
+- `src/privacy.mjs` - The only place that decides what the page receives
+- `web/` - The page: `index.html`, `app.js`, `app.css`
+- `asset/` - Icons, copied to `dist/asset/`
+- `scripts/build.js` - Builds `dist/`
+- `scripts/encrypt-urls.js` - Encrypts feed addresses for `fernet://` use
+- `wrangler.site.toml` - Worker config: routes, static assets, and which requests run the Worker
+- `test/` - Tests; `test/fixtures/feed.ics` is a synthetic feed with no real data
 
 ## Install Package
 
@@ -119,177 +129,17 @@ This package is published to **both registries**:
 - **npmjs.com**: https://www.npmjs.com/package/@dytsou/calendar-build
 - **GitHub Packages**: https://github.com/dytsou/cal/packages
 
-### Installation from npmjs (Default - Recommended)
-
-**Global installation:**
-
 ```bash
-npm install -g @dytsou/calendar-build
-# or
-pnpm install -g @dytsou/calendar-build
-```
-
-Then use anywhere:
-
-```bash
+npm install -g @dytsou/calendar-build   # or: pnpm install -g @dytsou/calendar-build
 calendar-build
 ```
 
-**Local installation:**
-
-```bash
-npm install @dytsou/calendar-build
-# or
-pnpm install @dytsou/calendar-build
-```
-
-Then use:
-
-```bash
-npx calendar-build
-# or
-pnpm run build
-```
-
-### Installation from GitHub Packages
-
-If you prefer to install from GitHub Packages:
-
-**1. Setup GitHub Packages Authentication**
-
-Create or edit `.npmrc` file in your home directory:
+For GitHub Packages, add this to `.npmrc` (with a token that has `read:packages`):
 
 ```ini
 @dytsou:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
 ```
-
-**2. Get your GitHub token:**
-
-1. Go to https://github.com/settings/tokens
-2. Click "Generate new token" → "Generate new token (classic)"
-3. Select `read:packages` permission
-4. Copy the token and replace `YOUR_GITHUB_TOKEN` in `.npmrc`
-
-**3. Install:**
-
-```bash
-npm install -g @dytsou/calendar-build
-# or
-pnpm install -g @dytsou/calendar-build
-```
-
-## Development
-
-### Project Structure
-
-- `index.html.template` - Template file with placeholders for calendar URLs
-- `scripts/build.js` - Build script that injects calendar URLs from `.env` and updates year in LICENSE
-- `scripts/encrypt-urls.js` - Helper script to encrypt calendar URLs using Fernet
-- `.env` - Local environment file (not committed to git)
-- `.env.example` - Example environment file template
-
-### Scripts
-
-- `pnpm run build` - Build the HTML file from template
-- `pnpm test` - Run the Worker cache and route tests
-- `pnpm format` - Format code with Prettier
-- `pnpm format:check` - Check code formatting
-
-### Build Process
-
-The build script:
-
-1. Reads `WORKER_URL` from `.env` (optional, defaults to open-web-calendar)
-2. Replaces `{{WORKER_URL}}` placeholder in the template
-3. Updates `{{YEAR}}` placeholder with current year in LICENSE and HTML
-4. Generates `dist/index.html` and copies `asset/` to `dist/asset/`, ready for deployment
-
-**Note:** Calendar URLs are now managed via Cloudflare Worker secrets (`CALENDAR_URL`), not in `.env` or the HTML file. The worker automatically adds them to all calendar requests.
-
-## Cloudflare Worker Setup
-
-This project uses a Cloudflare Worker to manage calendar URLs securely. Calendar URLs are stored as Cloudflare Worker secrets, keeping them out of the HTML and GitHub secrets.
-
-### Setup Instructions
-
-1. **Copy wrangler.toml.example to wrangler.toml:**
-
-   ```bash
-   cp wrangler.toml.example wrangler.toml
-   ```
-
-   Then edit `wrangler.toml` and customize it for your environment (e.g., add custom domain routes).
-
-2. **Install Wrangler CLI:**
-
-   ```bash
-   npm install -g wrangler
-   # or
-   pnpm add -g wrangler
-   ```
-
-3. **Login to Cloudflare:**
-
-   ```bash
-   wrangler login
-   ```
-
-4. **Set Calendar URLs Secret:**
-
-   ```bash
-   wrangler secret put CALENDAR_URL
-   ```
-
-   When prompted, enter your calendar URLs (comma-separated):
-
-   ```
-   https://calendar.google.com/calendar/ical/example%40gmail.com/public/basic.ics,https://calendar.google.com/calendar/ical/another%40gmail.com/public/basic.ics
-   ```
-
-   **Note:** URLs can be plain or `fernet://` encrypted. If using encrypted URLs, you'll also need to set `ENCRYPTION_KEY`.
-
-5. **Set Encryption Key Secret (if using fernet:// encrypted URLs):**
-
-   ```bash
-   wrangler secret put ENCRYPTION_KEY
-   ```
-
-   When prompted, enter your Fernet encryption key (base64url-encoded 32-byte key).
-
-   Generate one with:
-
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(32).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''))"
-   ```
-
-6. **Set the Cache Identity Secret:**
-
-   ```bash
-   wrangler secret put CACHE_IDENTITY_SECRET
-   ```
-
-   Use a separate random value for this HMAC secret. If it is not configured, the Worker continues to serve live sanitized responses without using the shared final-view cache.
-
-7. **Deploy the Worker:**
-
-   ```bash
-   wrangler deploy
-   ```
-
-8. **Update your .env file:**
-   After deployment, update the `WORKER_URL` in your `.env` file with your worker URL:
-
-   ```
-   WORKER_URL=https://your-worker.your-subdomain.workers.dev
-   # or if using custom domain:
-   WORKER_URL=https://your-domain.com
-   ```
-
-9. **Rebuild your project:**
-   ```bash
-   pnpm run build
-   ```
 
 ## License
 

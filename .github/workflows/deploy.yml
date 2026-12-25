@@ -30,14 +30,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create .env file
-        env:
-          WORKER_URL: ${{ secrets.WORKER_URL }}
-        run: |
-          {
-            [ -n "$WORKER_URL" ] && echo "WORKER_URL=$WORKER_URL" || echo "WORKER_URL="
-          } > .env
-
       - name: Build
         run: pnpm build
 
