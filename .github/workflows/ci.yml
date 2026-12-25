@@ -35,7 +35,7 @@ jobs:
         run: |
           for file in dist/index.html dist/app.js dist/i18n.js dist/app.css dist/asset/favicon.png; do
             if [ ! -f "$file" ]; then
-              echo "Error: $file was not generated"
+              echo "Error: $file was not generated" >&2
               exit 1
             fi
           done

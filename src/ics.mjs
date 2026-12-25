@@ -9,7 +9,8 @@ const MINUTE_MS = 60_000;
 const WEEKDAYS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 const RULE_KEYS = new Set(['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'WKST']);
 const DATE_TIME = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/;
-const DURATION = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
+const DURATION = /^[+-]?P(?:\d+[WD])*(?:T(?:\d+[HMS])*)?$/;
+const DURATION_UNIT_MS = { W: 7 * DAY_MS, D: DAY_MS, H: 3_600_000, M: MINUTE_MS, S: 1000 };
 
 const zoneNames = new Map();
 const formatters = new Map();
@@ -38,14 +39,7 @@ export function expandCalendar(text, { from, to, userEmails = [], defaultTimeZon
     last: Math.ceil(to / DAY_MS) + 1,
   };
 
-  // A RECURRENCE-ID override replaces one occurrence of its series, cancelled or not.
-  const replaced = new Map();
-  for (const record of records) {
-    if (!record.recurrenceId) continue;
-    if (!replaced.has(record.uid)) replaced.set(record.uid, new Set());
-    replaced.get(record.uid).add(keyOf(record.recurrenceId));
-  }
-
+  const replaced = replacedOccurrences(records);
   const found = [];
   for (const record of records) {
     if (record.hidden) continue;
@@ -58,7 +52,19 @@ export function expandCalendar(text, { from, to, userEmails = [], defaultTimeZon
       if (!skip.has(keyOf(moment))) found.push(describe(record, moment));
     }
   }
-  return found.sort((a, b) => a.sortMs - b.sortMs).map(({ sortMs, ...event }) => event);
+  found.sort((a, b) => a.sortMs - b.sortMs);
+  return found.map(({ sortMs, ...event }) => event);
+}
+
+// A RECURRENCE-ID override replaces one occurrence of its series, cancelled or not.
+function replacedOccurrences(records) {
+  const replaced = new Map();
+  for (const record of records) {
+    if (!record.recurrenceId) continue;
+    if (!replaced.has(record.uid)) replaced.set(record.uid, new Set());
+    replaced.get(record.uid).add(keyOf(record.recurrenceId));
+  }
+  return replaced;
 }
 
 // ---- lines and components -------------------------------------------------------------------
@@ -70,15 +76,22 @@ function readEvents(text) {
   for (const raw of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
     const line = parseLine(raw);
     if (!line) continue;
-    if (line.name === 'BEGIN') {
-      if (line.value === 'VEVENT') current = [];
-      if (line.value === 'VALARM') inAlarm = true;
-    } else if (line.name === 'END') {
-      if (line.value === 'VEVENT' && current) events.push(current);
-      if (line.value === 'VEVENT') current = null;
-      if (line.value === 'VALARM') inAlarm = false;
-    } else if (current && !inAlarm) {
-      current.push(line);
+    switch (`${line.name}:${line.value}`) {
+      case 'BEGIN:VEVENT':
+        current = [];
+        break;
+      case 'END:VEVENT':
+        if (current) events.push(current);
+        current = null;
+        break;
+      case 'BEGIN:VALARM':
+        inAlarm = true;
+        break;
+      case 'END:VALARM':
+        inAlarm = false;
+        break;
+      default:
+        if (current && !inAlarm) current.push(line);
     }
   }
   return events;
@@ -169,16 +182,13 @@ function lengthOf(start, end, duration) {
 }
 
 function parseDuration(value) {
-  const match = DURATION.exec(value.trim().toUpperCase());
-  if (!match) return 0;
-  const [, , weeks, days, hours, minutes, seconds] = match;
-  return (
-    (+weeks || 0) * 7 * DAY_MS +
-    (+days || 0) * DAY_MS +
-    (+hours || 0) * 3_600_000 +
-    (+minutes || 0) * MINUTE_MS +
-    (+seconds || 0) * 1000
-  );
+  const text = value.trim().toUpperCase();
+  if (!DURATION.test(text)) return 0;
+  let ms = 0;
+  for (const [, amount, unit] of text.matchAll(/(\d+)([WDHMS])/g)) {
+    ms += amount * DURATION_UNIT_MS[unit];
+  }
+  return ms;
 }
 
 // Returns {allDay, day, ms, h, mi, s, zone}: day is the local calendar day as days since
@@ -189,7 +199,8 @@ function parseDateTime(value, params, zone) {
   const [, y, mo, d, h, mi, s, z] = match;
   const day = Math.round(Date.UTC(+y, +mo - 1, +d) / DAY_MS);
   if (h === undefined) return { allDay: true, day };
-  const tz = z ? 'UTC' : isZone(params.TZID) ? params.TZID : zone;
+  const localZone = isZone(params.TZID) ? params.TZID : zone;
+  const tz = z ? 'UTC' : localZone;
   const sec = s === undefined ? 0 : +s;
   return {
     allDay: false,
@@ -243,61 +254,81 @@ function* occurrences(record, window) {
     return;
   }
   const last = rule.until ? Math.min(window.last, rule.until.day + 1) : window.last;
-  const days = candidateDays(rule, record.start, last);
-  for (let i = 0; i < days.length && (rule.count === null || i < rule.count); i++) {
-    const day = days[i];
+  const days = candidateDays(rule, record.start, last).slice(0, rule.count ?? Infinity);
+  for (const day of days) {
     if (day < window.first) continue;
     if (day > window.last) break;
-    const moment = record.start.allDay ? { allDay: true, day } : momentOn(day, record.start);
+    const moment = momentOn(day, record.start);
     if (rule.until && !untilAllows(rule.until, moment)) break;
     if (inWindow(moment, record.length, window)) yield moment;
   }
 }
 
+const DAYS_AFTER = {
+  DAILY: dailyDays,
+  WEEKLY: weeklyDays,
+  MONTHLY: monthlyDays,
+  YEARLY: yearlyDays,
+};
+
 // Ascending day numbers from DTSTART's day through `last`; DTSTART itself is always first.
 function candidateDays(rule, start, last) {
-  const { freq, interval, byday, wkst } = rule;
-  const [startYear, startMonth, startDayOfMonth] = civil(start.day);
-  const days = [start.day];
-  if (freq === 'DAILY') {
-    for (let n = start.day + interval; n <= last; n += interval) {
-      if (!byday || byday.includes(weekdayOf(n))) days.push(n);
-    }
-  } else if (freq === 'WEEKLY') {
-    const offsets = (byday ?? [weekdayOf(start.day)])
-      .map(code => (code - wkst + 7) % 7)
-      .sort((a, b) => a - b);
-    const weekStart = start.day - ((weekdayOf(start.day) - wkst + 7) % 7);
-    for (let ws = weekStart; ws <= last; ws += 7 * interval) {
-      for (const offset of offsets) {
-        const n = ws + offset;
-        if (n > start.day && n <= last) days.push(n);
-      }
-    }
-  } else if (freq === 'MONTHLY') {
-    for (let k = 0; ; k += interval) {
-      const monthStart = Math.round(Date.UTC(startYear, startMonth - 1 + k, 1) / DAY_MS);
-      if (monthStart > last) break;
-      const dim = daysInMonth(startYear, startMonth - 1 + k);
-      for (let dom = 1; dom <= dim; dom++) {
-        const n = monthStart + dom - 1;
-        if (n <= start.day || n > last) continue;
-        if (byday ? byday.includes(weekdayOf(n)) : dom === startDayOfMonth) days.push(n);
-      }
-    }
-  } else {
-    for (let k = 0; ; k += interval) {
-      const ms = Date.UTC(startYear + k, startMonth - 1, startDayOfMonth);
-      const n = Math.round(ms / DAY_MS);
-      if (n > last) break;
-      // Feb 29 in a common year rolls over to March, so it is skipped.
-      if (n > start.day && new Date(ms).getUTCDate() === startDayOfMonth) days.push(n);
+  return [start.day, ...DAYS_AFTER[rule.freq](rule, start.day, last)];
+}
+
+function dailyDays({ interval, byday }, startDay, last) {
+  const days = [];
+  for (let n = startDay + interval; n <= last; n += interval) {
+    if (!byday || byday.includes(weekdayOf(n))) days.push(n);
+  }
+  return days;
+}
+
+function weeklyDays({ interval, byday, wkst }, startDay, last) {
+  const offsets = (byday ?? [weekdayOf(startDay)]).map(code => (code - wkst + 7) % 7);
+  offsets.sort((a, b) => a - b);
+  const weekStart = startDay - ((weekdayOf(startDay) - wkst + 7) % 7);
+  const days = [];
+  for (let ws = weekStart; ws <= last; ws += 7 * interval) {
+    for (const offset of offsets) {
+      const n = ws + offset;
+      if (n > startDay && n <= last) days.push(n);
     }
   }
   return days;
 }
 
+function monthlyDays({ interval, byday }, startDay, last) {
+  const [startYear, startMonth, startDayOfMonth] = civil(startDay);
+  const matches = (n, dom) => (byday ? byday.includes(weekdayOf(n)) : dom === startDayOfMonth);
+  const days = [];
+  for (let k = 0; ; k += interval) {
+    const monthStart = Math.round(Date.UTC(startYear, startMonth - 1 + k, 1) / DAY_MS);
+    if (monthStart > last) break;
+    const dim = daysInMonth(startYear, startMonth - 1 + k);
+    for (let dom = 1; dom <= dim; dom++) {
+      const n = monthStart + dom - 1;
+      if (n > startDay && n <= last && matches(n, dom)) days.push(n);
+    }
+  }
+  return days;
+}
+
+function yearlyDays({ interval }, startDay, last) {
+  const [startYear, startMonth, startDayOfMonth] = civil(startDay);
+  const days = [];
+  for (let k = 0; ; k += interval) {
+    const ms = Date.UTC(startYear + k, startMonth - 1, startDayOfMonth);
+    const n = Math.round(ms / DAY_MS);
+    if (n > last) break;
+    // Feb 29 in a common year rolls over to March, so it is skipped.
+    if (n > startDay && new Date(ms).getUTCDate() === startDayOfMonth) days.push(n);
+  }
+  return days;
+}
+
 function momentOn(day, start) {
+  if (start.allDay) return { allDay: true, day };
   const [year, month, dayOfMonth] = civil(day);
   return {
     allDay: false,

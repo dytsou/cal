@@ -5,9 +5,9 @@ const FERNET_VERSION = 0x80;
 const MIN_TOKEN_BYTES = 1 + 8 + 16 + 32;
 
 export function base64UrlToBytes(text) {
-  const base64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  const base64 = text.replaceAll('-', '+').replaceAll('_', '/');
   const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-  return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+  return Uint8Array.from(atob(padded), char => char.codePointAt(0));
 }
 
 export async function decryptFernet(token, key) {

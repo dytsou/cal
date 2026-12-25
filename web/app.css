@@ -98,6 +98,7 @@ h1 {
 }
 
 .status {
+  display: block;
   min-height: 1.25em;
   margin: 8px 0;
   font-size: 0.9rem;
@@ -279,7 +280,8 @@ h1 {
 .op pre {
   margin: 0;
   padding: 10px 12px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border-radius: 4px;
   background: #333;
   color: #fff;
