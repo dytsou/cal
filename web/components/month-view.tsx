@@ -8,20 +8,21 @@ const MAX_CHIPS = 3;
 
 type MonthViewProps = { start: Date; events: ViewEvent[]; month: number };
 
+// In lists, components are called directly: this is not React, so a `key` would mean nothing.
 // Six weeks from `start`; days outside `month` are dimmed.
 export function MonthView({ start, events, month }: MonthViewProps) {
   const byDay = groupByDay(events);
   const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
   return (
     <div class="month">
-      {days.slice(0, 7).map(day => (
-        <div class="dow-head">{DOW_TEXT.format(day)}</div>
-      ))}
-      {days.map(day => (
-        <DayCell day={day} events={byDay.get(dayKey(day)) ?? []} month={month} />
-      ))}
+      {days.slice(0, 7).map(day => DowHead({ day }))}
+      {days.map(day => DayCell({ day, events: byDay.get(dayKey(day)) ?? [], month }))}
     </div>
   );
+}
+
+function DowHead({ day }: { day: Date }) {
+  return <div class="dow-head">{DOW_TEXT.format(day)}</div>;
 }
 
 function groupByDay(events: ViewEvent[]) {
@@ -40,9 +41,7 @@ function DayCell({ day, events, month }: { day: Date; events: ViewEvent[]; month
   return (
     <div class={classes.join(' ')}>
       <span class="daynum">{String(day.getDate())}</span>
-      {events.slice(0, MAX_CHIPS).map(event => (
-        <Chip event={event} />
-      ))}
+      {events.slice(0, MAX_CHIPS).map(event => Chip({ event }))}
       {hidden > 0 && (
         <a class="more" href={dayUrl(day)}>
           {i18n.text.more(hidden)}

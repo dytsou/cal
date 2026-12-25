@@ -20,19 +20,13 @@ export function TimeView(props: { start: Date; events: ViewEvent[]; dayCount: nu
       <div class="tgrid" style={{ '--cols': String(dayCount), '--hour': `${HOUR_PX}px` }}>
         <div class="thead">
           <div class="corner" />
-          {days.map(day => (
-            <DayHead day={day} />
-          ))}
+          {days.map(day => DayHead({ day }))}
           <div class="allday-label">{i18n.text.allDay}</div>
-          {days.map(day => (
-            <AllDayCell day={day} events={events} />
-          ))}
+          {days.map(day => AllDayCell({ day, events }))}
         </div>
         <div class="tbody">
           <HourGutter />
-          {days.map(day => (
-            <DayColumn day={day} events={events} />
-          ))}
+          {days.map(day => DayColumn({ day, events }))}
         </div>
       </div>
     </div>
@@ -51,24 +45,18 @@ function DayHead({ day }: { day: Date }) {
 function AllDayCell({ day, events }: DayProps) {
   const key = dayKey(day);
   const allDay = events.filter(event => event.allDay && daysOf(event).includes(key));
-  return (
-    <div class="allday">
-      {allDay.toSorted(byStart).map(event => (
-        <Chip event={event} />
-      ))}
-    </div>
-  );
+  return <div class="allday">{allDay.toSorted(byStart).map(event => Chip({ event }))}</div>;
 }
 
 function HourGutter() {
+  return <div class="gutter">{Array.from({ length: 24 }, (_, hour) => HourLabel({ hour }))}</div>;
+}
+
+function HourLabel({ hour }: { hour: number }) {
   return (
-    <div class="gutter">
-      {Array.from({ length: 24 }, (_, hour) => (
-        <span class="hour-label" style={{ top: minutesToPx(hour * 60) }}>
-          {hour > 0 && `${pad(hour)}:00`}
-        </span>
-      ))}
-    </div>
+    <span class="hour-label" style={{ top: minutesToPx(hour * 60) }}>
+      {hour > 0 && `${pad(hour)}:00`}
+    </span>
   );
 }
 
@@ -77,9 +65,7 @@ function DayColumn({ day, events }: DayProps) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   return (
     <div class="col">
-      {layoutLanes(timedSegments(day, events)).map(segment => (
-        <EventBlock segment={segment} />
-      ))}
+      {layoutLanes(timedSegments(day, events)).map(segment => EventBlock({ segment }))}
       {sameDay(day, now) && <div class="now" style={{ top: minutesToPx(nowMin) }} />}
     </div>
   );
