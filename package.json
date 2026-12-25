@@ -2,13 +2,14 @@
   "name": "@dytsou/calendar-build",
   "version": "2.4.11",
   "description": "Build script for calendar HTML from template and environment variables",
+  "type": "module",
   "main": "scripts/build.js",
   "bin": {
     "calendar-build": "scripts/build.js"
   },
   "files": [
     "scripts/build.js",
-    "scripts/encrypt-urls.js",
+    "scripts/encrypt-urls.ts",
     "src/",
     "web/",
     "asset/",
@@ -23,6 +24,7 @@
     "deploy": "pnpm run build && cf deploy",
     "test": "node --test",
     "lint": "eslint .",
+    "typecheck": "tsc",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "publish:npmjs": "pnpm publish --access public"
@@ -46,12 +48,17 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
+    "@types/fernet": "^0.4.3",
+    "@types/node": "^24.19.5",
+    "@typescript-eslint/parser": "^8.77.0",
     "cf": "^1.4.0",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
     "wrangler": "4.176.2"
   },
   "dependencies": {
+    "esbuild": "^0.28.2",
     "fernet": "^0.3.3",
     "glob": "15.0.2"
   },

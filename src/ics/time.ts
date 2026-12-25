@@ -4,59 +4,67 @@ export const DAY_MS = 86_400_000;
 export const MINUTE_MS = 60_000;
 const DATE_TIME = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/;
 
-const zoneNames = new Map();
-const formatters = new Map();
+export type DayMoment = { allDay: true; day: number };
+export type TimedMoment = { allDay: false; day: number; ms: number };
+// `day` is the local calendar day, `ms` the UTC instant.
+export type Moment = DayMoment | TimedMoment;
+// A moment read from the feed also keeps its wall-clock time and zone, for recurrences.
+export type FeedMoment =
+  DayMoment | (TimedMoment & { h: number; mi: number; s: number; zone: string });
 
-export function weekdayOf(day) {
+const zoneNames = new Map<string, boolean>();
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+export function weekdayOf(day: number) {
   return (((day + 4) % 7) + 7) % 7; // 1970-01-01 was a Thursday
 }
 
-export function civil(day) {
+export function civil(day: number) {
   const date = new Date(day * DAY_MS);
   return [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()];
 }
 
-export function daysInMonth(year, monthIndex) {
+export function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
 
-export function isoDay(day) {
+export function isoDay(day: number) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function isZone(name) {
+export function isZone(name: string | undefined): name is string {
   if (!name) return false;
-  if (!zoneNames.has(name)) {
-    let valid = true;
+  let valid = zoneNames.get(name);
+  if (valid === undefined) {
     try {
       new Intl.DateTimeFormat('en-US', { timeZone: name });
+      valid = true;
     } catch {
       valid = false;
     }
     zoneNames.set(name, valid);
   }
-  return zoneNames.get(name);
+  return valid;
 }
 
 // Offset of `zone` from UTC at the instant utcMs, in ms.
-function zoneOffsetMs(utcMs, zone) {
-  if (!formatters.has(zone)) {
-    formatters.set(
-      zone,
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: zone,
-        hourCycle: 'h23',
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-      })
-    );
+function zoneOffsetMs(utcMs: number, zone: string) {
+  let formatter = formatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    formatters.set(zone, formatter);
   }
-  const parts = {};
-  for (const { type, value } of formatters.get(zone).formatToParts(new Date(utcMs))) {
+  const parts: Record<string, number> = {};
+  for (const { type, value } of formatter.formatToParts(new Date(utcMs))) {
     parts[type] = Number(value);
   }
   const wallAsUtc = Date.UTC(
@@ -71,15 +79,25 @@ function zoneOffsetMs(utcMs, zone) {
 }
 
 // UTC instant of a wall-clock time in `zone`. Two passes handle the offset change at DST.
-export function wallToUtc(year, month, day, hour, minute, second, zone) {
+export function wallToUtc(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+  zone: string
+) {
   const wall = Date.UTC(year, month - 1, day, hour, minute, second);
   const first = wall - zoneOffsetMs(wall, zone);
   return wall - zoneOffsetMs(first, zone);
 }
 
-// Returns {allDay, day, ms, h, mi, s, zone}: day is the local calendar day as days since
-// 1970-01-01, ms the UTC instant of a timed value.
-export function parseDateTime(value, params, zone) {
+export function parseDateTime(
+  value: string,
+  params: Record<string, string>,
+  zone: string
+): FeedMoment | null {
   const match = DATE_TIME.exec(value.trim());
   if (!match) return null;
   const [, y, mo, d, h, mi, s, z] = match;
@@ -99,6 +117,6 @@ export function parseDateTime(value, params, zone) {
   };
 }
 
-export function keyOf(moment) {
+export function keyOf(moment: Moment) {
   return moment.allDay ? `d${moment.day}` : `t${moment.ms}`;
 }

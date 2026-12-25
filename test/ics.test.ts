@@ -3,15 +3,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { expandCalendar } from '../src/ics.mjs';
-import { toViewEvent } from '../src/privacy.mjs';
+import { type CalendarEvent, expandCalendar } from '../src/ics.ts';
+import { toViewEvent } from '../src/privacy.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const feed = readFileSync(join(here, 'fixtures', 'feed.ics'), 'utf8');
-const utc = (y, mo, d, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h, mi);
-const expand = (from, to, options = {}) =>
+const utc = (y: number, mo: number, d: number, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h, mi);
+const expand = (from: number, to: number, options = {}) =>
   expandCalendar(feed, { from, to, userEmails: ['owner@example.test'], ...options });
-const titled = (events, title) => events.filter(event => event.title === title);
+const titled = (events: CalendarEvent[], title: string) =>
+  events.filter(event => event.title === title);
 
 test('a TZID time becomes a UTC instant; PUBLIC events keep title and location', () => {
   const [review] = titled(expand(utc(2026, 12, 20), utc(2027, 1, 3)), '專案討論');
@@ -22,7 +23,8 @@ test('a TZID time becomes a UTC instant; PUBLIC events keep title and location',
 });
 
 test('weekly COUNT keeps each Monday at 14:00 Taipei and EXDATE removes Jan 4', () => {
-  const starts = (from, to) => titled(expand(from, to), '私人看診').map(event => event.start);
+  const starts = (from: number, to: number) =>
+    titled(expand(from, to), '私人看診').map(event => event.start);
   assert.deepEqual(starts(utc(2026, 12, 20), utc(2027, 1, 3)), [
     '2026-12-21T06:00:00.000Z',
     '2026-12-28T06:00:00.000Z',
@@ -151,7 +153,7 @@ test('privacy: non-PUBLIC events expose only their time span', () => {
   });
 });
 
-function singleEvent(dtstart, rrule) {
+function singleEvent(dtstart: string, rrule: string) {
   return [
     'BEGIN:VCALENDAR',
     'BEGIN:VEVENT',

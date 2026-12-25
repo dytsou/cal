@@ -28,6 +28,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Check types
+        run: pnpm typecheck
+
       - name: Run tests
         run: pnpm test
 

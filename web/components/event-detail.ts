@@ -1,15 +1,16 @@
-import { addDays, dateText, fmtTime, sameDay } from '../lib/dates.js';
-import { $ } from '../lib/dom.js';
-import { labelOf } from '../lib/events.js';
+import { i18n } from '../i18n.ts';
+import { addDays, dateText, fmtTime, sameDay } from '../lib/dates.ts';
+import { $ } from '../lib/dom.ts';
+import { labelOf, type ViewEvent } from '../lib/events.ts';
 
-export function showDetail(event) {
+export function showDetail(event: ViewEvent) {
   $('detail-title').textContent = labelOf(event);
   $('detail-time').textContent = rangeText(event);
   $('detail-where').textContent = event.busy ? i18n.text.busyDetail : event.location;
-  $('detail').showModal();
+  $<HTMLDialogElement>('detail').showModal();
 }
 
-function rangeText(event) {
+function rangeText(event: ViewEvent) {
   if (event.allDay) {
     const last = addDays(event.end, -1);
     const span = sameDay(event.start, last)

@@ -1,8 +1,17 @@
 // Serves the calendar API at /cal/api/events. Everything else under /cal is static and comes
 // from dist/ (see cloudflare.config.ts, runWorkerFirst).
-import { decryptFernet } from './fernet.mjs';
-import { expandCalendar } from './ics.mjs';
-import { toViewEvent } from './privacy.mjs';
+import { decryptFernet } from './fernet.ts';
+import { expandCalendar } from './ics.ts';
+import { toViewEvent } from './privacy.ts';
+
+type Env = {
+  CALENDAR_URL?: string;
+  ENCRYPTION_KEY?: string;
+  USER_EMAILS?: string;
+  DEFAULT_TIMEZONE?: string;
+};
+type Context = { waitUntil(promise: Promise<unknown>): void };
+type DayRange = { fromDay: number; toDay: number };
 
 const DAY_MS = 86_400_000;
 const FRESH_MS = 10 * 60_000; // answered from cache without asking the feeds
@@ -19,7 +28,7 @@ const JSON_HEADERS = {
 };
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request: Request, env: Env, ctx: Context) {
     const url = new URL(request.url);
     if (url.pathname !== API_PATH) return new Response('Not found', { status: 404 });
     if (request.method !== 'GET') {
@@ -31,21 +40,23 @@ export default {
   },
 };
 
-function reply(body, status = 200, headers = {}) {
-  return new Response(body, { status, headers: { ...JSON_HEADERS, ...headers } });
+function reply(body: string, status = 200) {
+  return new Response(body, { status, headers: JSON_HEADERS });
 }
 
 // Whole UTC days [fromDay, toDay). Defaults to the next two weeks from today.
-function parseRange(params) {
+function parseRange(params: URLSearchParams): DayRange | null {
   const today = Math.floor(Date.now() / DAY_MS);
-  const fromDay = params.has('from') ? Math.floor(Date.parse(params.get('from')) / DAY_MS) : today;
-  const toDay = params.has('to') ? Math.ceil(Date.parse(params.get('to')) / DAY_MS) : fromDay + 14;
+  const from = params.get('from');
+  const to = params.get('to');
+  const fromDay = from === null ? today : Math.floor(Date.parse(from) / DAY_MS);
+  const toDay = to === null ? fromDay + 14 : Math.ceil(Date.parse(to) / DAY_MS);
   if (!Number.isFinite(fromDay) || !Number.isFinite(toDay)) return null;
   if (toDay <= fromDay || toDay - fromDay > MAX_RANGE_DAYS) return null;
   return { fromDay, toDay };
 }
 
-async function eventsResponse(url, range, env, ctx) {
+async function eventsResponse(url: URL, range: DayRange, env: Env, ctx: Context) {
   const cache = caches.default;
   const key = new Request(
     `${url.origin}/__cache/events/${await configDigest(env)}/${range.fromDay}-${range.toDay}`
@@ -72,14 +83,14 @@ async function eventsResponse(url, range, env, ctx) {
     return reply(body);
   } catch (error) {
     // Logs carry only our own messages; they never include feed URLs.
-    console.error('calendar load failed:', error.message);
+    console.error('calendar load failed:', (error as Error).message);
     if (cached && now - storedAt < KEEP_MS) return reply(await cached.text());
     return reply(JSON.stringify({ error: 'calendar_unavailable' }), 503);
   }
 }
 
 // Changing any setting changes the cache key, so a new configuration never serves old events.
-async function configDigest(env) {
+async function configDigest(env: Env) {
   const settings = [
     CACHE_VERSION,
     env.CALENDAR_URL ?? '',
@@ -94,7 +105,7 @@ async function configDigest(env) {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function loadEvents(env, { fromDay, toDay }) {
+async function loadEvents(env: Env, { fromDay, toDay }: DayRange) {
   const urls = await feedUrls(env);
   const texts = await Promise.all(urls.map(fetchFeed));
   const userEmails = (env.USER_EMAILS ?? '')
@@ -112,7 +123,7 @@ async function loadEvents(env, { fromDay, toDay }) {
 
 // CALENDAR_URL holds one or more comma-separated feeds. Each may be a fernet:// token that
 // ENCRYPTION_KEY decrypts, so the feed address stays out of the Worker's settings.
-async function feedUrls(env) {
+async function feedUrls(env: Env) {
   const entries = (env.CALENDAR_URL ?? '')
     .split(',')
     .map(entry => entry.trim())
@@ -134,7 +145,7 @@ async function feedUrls(env) {
   );
 }
 
-async function fetchFeed(url) {
+async function fetchFeed(url: URL) {
   const res = await fetch(url, {
     headers: { accept: 'text/calendar' },
     signal: AbortSignal.timeout(FEED_TIMEOUT_MS),

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import Fernet from 'fernet';
-import worker from '../src/worker.mjs';
+import worker from '../src/worker.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const feed = readFileSync(join(here, 'fixtures', 'feed.ics'), 'utf8');
@@ -15,10 +15,11 @@ const API = `https://dy.tsou.me/cal/api/events${QUERY}`;
 const DAY_MS = 86_400_000;
 const FRESH_MS = 10 * 60_000;
 
-let store;
-let fetches;
-let feedResponse;
-let now;
+let store: Map<string, Response>;
+let fetches: string[];
+let feedResponse: () => Response;
+let now: number;
+const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   store = new Map();
@@ -26,28 +27,28 @@ beforeEach(() => {
   feedResponse = () => new Response(feed, { status: 200 });
   now = Date.parse('2026-12-25T00:00:00.000Z');
   mock.method(Date, 'now', () => now);
-  globalThis.caches = {
-    default: {
-      match: async request => store.get(request.url)?.clone(),
-      put: async (request, response) => {
-        store.set(request.url, response);
-      },
+  const cache = {
+    match: async (request: Request) => store.get(request.url)?.clone(),
+    put: async (request: Request, response: Response) => {
+      store.set(request.url, response);
     },
   };
-  globalThis.fetch = async (input, init) => {
+  Object.defineProperty(globalThis, 'caches', { value: { default: cache }, configurable: true });
+  globalThis.fetch = async input => {
     fetches.push(String(input));
-    return feedResponse(input, init);
+    return feedResponse();
   };
 });
 
 afterEach(() => {
   mock.restoreAll();
-  delete globalThis.caches;
-  delete globalThis.fetch;
+  Reflect.deleteProperty(globalThis, 'caches');
+  globalThis.fetch = realFetch;
 });
 
-const ctx = { waitUntil: promise => promise };
-const env = { CALENDAR_URL: FEED_URL, USER_EMAILS: 'owner@example.test' };
+type Env = Parameters<typeof worker.fetch>[1];
+const ctx = { waitUntil: () => {} };
+const env: Env = { CALENDAR_URL: FEED_URL, USER_EMAILS: 'owner@example.test' };
 
 async function call(path = API, settings = env) {
   return worker.fetch(new Request(path), settings, ctx);
@@ -58,7 +59,7 @@ test('returns privacy-filtered events and nothing that identifies the source', a
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const body = await res.text();
-  const { events } = JSON.parse(body);
+  const { events } = JSON.parse(body) as { events: Record<string, unknown>[] };
 
   const review = events.find(event => event.start === '2026-12-28T02:00:00.000Z');
   assert.deepEqual(review, {

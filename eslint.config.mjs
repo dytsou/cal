@@ -1,6 +1,12 @@
-// Size limits only; Prettier formats and SonarCloud finds code smells.
-// test/size.test.mjs applies the file limit to HTML and CSS too.
+// Size limits only; Prettier formats, tsc checks types and SonarCloud finds code smells.
+// test/size.test.ts limits the file length.
+import parser from '@typescript-eslint/parser';
+
 export default [
   { ignores: ['dist/', '.cloudflare/', '.wrangler/'] },
-  { rules: { 'max-lines-per-function': ['error', 50] } },
+  {
+    files: ['**/*.{js,mjs,ts,tsx}'],
+    languageOptions: { parser },
+    rules: { 'max-lines-per-function': ['error', 50] },
+  },
 ];

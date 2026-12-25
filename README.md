@@ -16,10 +16,10 @@ both reads the feeds and serves the page, so nothing else is needed.
 
 ```
 browser ──► /cal/                 static page (dist/, from web/ and asset/)
-browser ──► /cal/api/events       src/worker.mjs: fetch feeds → expand recurrence → sanitize → JSON
+browser ──► /cal/api/events       src/worker.ts: fetch feeds → expand recurrence → sanitize → JSON
 ```
 
-`src/worker.mjs` answers `/cal/api/events?from=…&to=…` (ISO times, at most 100 days). It fetches the
+`src/worker.ts` answers `/cal/api/events?from=…&to=…` (ISO times, at most 100 days). It fetches the
 feeds named in `CALENDAR_URL`, expands them into the requested window and returns only what the
 page may show. Answers are cached for 10 minutes; if a refresh fails, a cached answer up to 24 hours
 old is served instead, and when nothing is cached the API returns `503`.
@@ -67,7 +67,7 @@ pnpm exec cf workers secrets update USER_EMAILS --worker cal --type secret_text
 bindings.text('…') }` under `worker`) if your feeds contain floating times, for example `Asia/Taipei`.
 
 To encrypt feed addresses, put `CALENDAR_URL` and `ENCRYPTION_KEY` in `.env` and run
-`node scripts/encrypt-urls.js`. Use the printed `fernet://` tokens as the `CALENDAR_URL` value.
+`node scripts/encrypt-urls.ts`. Use the printed `fernet://` tokens as the `CALENDAR_URL` value.
 
 For a Google Calendar, use the "Public URL to iCal format" link from the calendar's settings
 (percent-encode the `@` in the address as `%40`).
@@ -106,26 +106,27 @@ The page has no view, date, theme or language controls; these parameters are the
 
 ## Scripts
 
-- `pnpm run build` - Copies `web/` and `asset/` into `dist/`
+- `pnpm run build` - Bundles the scripts in `web/` with esbuild and copies the HTML, CSS and `asset/` into `dist/`
 - `pnpm run preview` - Build, then `cf dev` on port 8787
 - `pnpm deploy` - Build, then deploy the `cal` Worker
 - `pnpm test` - Runs the tests in `test/` (`node --test`)
+- `pnpm typecheck` - Checks the TypeScript types
 - `pnpm lint` - ESLint: at most 50 lines per function. `pnpm test` also limits files to 300 lines
 - `pnpm format` / `pnpm format:check` - Prettier
 
 ## Project structure
 
-- `src/worker.mjs` - The Worker: routing, configuration, caching of the API response
-- `src/ics.mjs` - Turns `.ics` text into the events of a time window. Its parts are in `src/ics/`:
-  `records.mjs` (parsing), `recurrence.mjs` (`RRULE`) and `time.mjs` (time zones)
-- `src/fernet.mjs` - Decrypts `fernet://` feed addresses with WebCrypto
-- `src/privacy.mjs` - The only place that decides what the page receives
-- `web/` - The pages `index.html` and `api.html`, `app.js` (entry), `i18n.js` (page text) and the styles
+- `src/worker.ts` - The Worker: routing, configuration, caching of the API response
+- `src/ics.ts` - Turns `.ics` text into the events of a time window. Its parts are in `src/ics/`:
+  `records.ts` (parsing), `recurrence.ts` (`RRULE`) and `time.ts` (time zones)
+- `src/fernet.ts` - Decrypts `fernet://` feed addresses with WebCrypto
+- `src/privacy.ts` - The only place that decides what the page receives
+- `web/` - The pages `index.html` and `api.html`, `app.tsx` (entry), `i18n.ts` (page text) and the styles
 - `web/components/` - Month view, week and day view, event chip, event detail
 - `web/lib/` - Dates, events, overlap lanes and DOM helpers
 - `asset/` - Icons, copied to `dist/asset/`
 - `scripts/build.js` - Builds `dist/`
-- `scripts/encrypt-urls.js` - Encrypts feed addresses for `fernet://` use
+- `scripts/encrypt-urls.ts` - Encrypts feed addresses for `fernet://` use
 - `cloudflare.config.ts` - Worker config: routes, static assets, and which requests run the Worker
 - `wrangler.config.ts` - Build settings; `cf` uses Wrangler as its bundler
 - `test/` - Tests; `test/fixtures/feed.ics` is a synthetic feed with no real data
