@@ -8,7 +8,8 @@ wrangler.toml
 .dev.vars
 
 # Built files (optional - uncomment if you want to ignore built index.html)
-index.html
+# Root only: web/index.html is source, not a build output.
+/index.html
 
 # Dependencies
 node_modules/
